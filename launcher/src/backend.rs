@@ -2509,7 +2509,11 @@ pub fn preparer(
     let version = game_version(tag);
     let dir = version_dir(tag);
     let reused = prepare::artifacts::reuse_imported(&dir, &|line| log(line.to_string()))?;
-    let chosen = minecraft.to_path_buf();
+    // A picked client jar stands for the folder it is in wherever a folder is wanted.
+    let chosen = match minecraft.is_file() {
+        true => minecraft.parent().unwrap_or(minecraft).to_path_buf(),
+        false => minecraft.to_path_buf(),
+    };
     // Resolved even when the game files are reused: the assets still come from the install.
     let minecraft = {
         let pins = read_json(&dir.join("research-lock.json"))
@@ -2534,15 +2538,29 @@ pub fn preparer(
             // Otherwise a library this version already imported needn't be in the folder.
             let imported = prepare::artifacts::Lock::read(&dir).map(|lock| lock.directory);
             let whole = imported.as_ref().ok().filter(|_| !reused);
-            let resolved = sources::resolve(
-                minecraft,
-                &pins,
-                &known,
-                &linked,
-                whole.map(PathBuf::as_path),
-                &fetch,
-                log,
-            );
+            // A picked jar that has since been deleted still goes to `from_jar`, which says so.
+            let picked_jar = minecraft.is_file()
+                || (!minecraft.is_dir()
+                    && minecraft
+                        .extension()
+                        .is_some_and(|e| e.eq_ignore_ascii_case("jar")));
+            let resolved = if picked_jar {
+                let others: Vec<PathBuf> = minecraft_folders()
+                    .into_iter()
+                    .filter(|d| d != &linked)
+                    .collect();
+                sources::from_jar(minecraft, &pins, &linked, &others, &fetch, log)
+            } else {
+                sources::resolve(
+                    minecraft,
+                    &pins,
+                    &known,
+                    &linked,
+                    whole.map(PathBuf::as_path),
+                    &fetch,
+                    log,
+                )
+            };
             if reused {
                 assets_folder(resolved, &chosen, &version, log)
             } else {
@@ -3331,11 +3349,14 @@ fn prune_versions(candidates: Vec<String>) -> Vec<String> {
     gone
 }
 
-/// The Minecraft folder to prepare from: the one given, the one chosen in the launcher, or the
-/// official launcher's default. It may be absent when imported files can be reused.
+/// The Minecraft folder (or client jar) to prepare from: the one given, the jar picked in the
+/// launcher, the folder chosen in the launcher, or the official launcher's default. It may be
+/// absent when imported files can be reused.
 pub fn minecraft_dir(requested: Option<PathBuf>) -> Result<PathBuf, String> {
+    let settings = Settings::load();
     Ok(requested
-        .or(Settings::load().minecraft_dir)
+        .or(settings.minecraft_jar)
+        .or(settings.minecraft_dir)
         .or_else(default_minecraft_dir)
         .unwrap_or_else(|| prepare::artifacts::minecraft_dir(None)))
 }
@@ -6325,6 +6346,18 @@ pub fn {f}("
         assert_eq!(offered(&[]), Some("v2026.10.15".into()));
         // Who installed the withdrawn one is not told to "update" to an older version.
         assert_eq!(offered(&["v2026.10.15.1", "v2026.10.14"]), None);
+    }
+
+    #[test]
+    fn settings_keep_the_picked_jar() {
+        let picked = Settings::parse(r#"{"minecraft_jar": "/x/26.3.jar"}"#);
+        assert_eq!(picked.minecraft_jar, Some(PathBuf::from("/x/26.3.jar")));
+        assert_eq!(Settings::parse("{}").minecraft_jar, None);
+        let text = serde_json::to_string(&picked).unwrap();
+        assert_eq!(
+            Settings::parse(&text).minecraft_jar,
+            Some(PathBuf::from("/x/26.3.jar"))
+        );
     }
 
     #[test]

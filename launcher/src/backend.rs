@@ -12,6 +12,7 @@ use std::process::{Child, ChildStdin, Command, Stdio};
 use std::sync::atomic::AtomicBool;
 use std::sync::{Arc, Mutex};
 
+mod atlas_jar;
 pub mod prepare_job;
 mod prepare_store;
 use prepare_store::{prepare_minecraft_dir, OwnerDownload, PrepareMinecraft};
@@ -3087,7 +3088,7 @@ fn preparer(
         &|line| log(line.to_string()),
         Some(&|| stop.pause()),
     )?;
-    let chosen = minecraft.to_path_buf();
+    let chosen = atlas_jar::folder_of(minecraft);
     // Resolved even when the game files are reused: the assets still come from the install.
     let pins = read_json(&dir.join("research-lock.json"))
         .and_then(|lock| sources::Pins::read(&lock))
@@ -3107,7 +3108,7 @@ fn preparer(
         // Otherwise a library this version already imported needn't be in the folder.
         let imported = prepare::artifacts::Lock::read(&dir).map(|lock| lock.directory);
         let whole = imported.as_ref().ok().filter(|_| !reused);
-        prepare_minecraft_dir(
+        atlas_jar::prepare_minecraft_dir(
             &PrepareMinecraft {
                 chosen: minecraft,
                 own: &own,
@@ -4332,6 +4333,7 @@ fn prune_versions(candidates: Vec<String>) -> Vec<String> {
 /// official launcher's default. It may be absent when imported files can be reused.
 pub fn minecraft_dir(requested: Option<PathBuf>) -> Result<PathBuf, String> {
     Ok(requested
+        .or(Settings::load().minecraft_jar) // Atlas: the picked jar comes before the folder
         .or(Settings::load().minecraft_dir)
         .or_else(default_minecraft_dir)
         .unwrap_or_else(|| prepare::artifacts::minecraft_dir(None)))

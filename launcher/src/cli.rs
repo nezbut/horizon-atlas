@@ -60,9 +60,10 @@ pub fn new_window_requested() -> bool {
 }
 
 /// The keys `settings` sets.
-const SETTING_KEYS: [&str; 14] = [
+const SETTING_KEYS: [&str; 15] = [
     "selected-version",
     "minecraft-dir",
+    "minecraft-jar",
     "server-dir",
     "install-new-versions",
     "prune-old-versions",
@@ -94,6 +95,7 @@ fn set_setting(s: &mut backend::Settings, key: &str, value: &str) -> Result<(), 
         |value: &str| (!value.is_empty() && value != "default").then(|| PathBuf::from(value));
     match key {
         "minecraft-dir" => s.minecraft_dir = folder(value),
+        "minecraft-jar" => s.minecraft_jar = folder(value),
         "server-dir" => s.server_dir = folder(value),
         "install-new-versions" => s.install_new_versions = Some(on_off(value)?),
         "prune-old-versions" => s.prune_old_versions = Some(on_off(value)?),

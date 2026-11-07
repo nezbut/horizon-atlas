@@ -3,6 +3,9 @@ use super::*;
 use std::cell::RefCell;
 use std::sync::Mutex;
 
+#[path = "sources/atlas_jar_tests.rs"]
+mod atlas_jar;
+
 const CLIENT: &[u8] = b"fake 26.3 client jar";
 const MANIFEST: &[u8] = br#"{"id": "26.3", "fake": true}"#;
 

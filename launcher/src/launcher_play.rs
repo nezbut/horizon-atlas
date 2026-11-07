@@ -496,6 +496,8 @@ impl Launcher {
             .minecraft_dir
             .clone()
             .unwrap_or_else(|| horizon_platform::prepare::artifacts::minecraft_dir(None));
+        // Atlas: the jar the player picked comes before the folder.
+        let minecraft = self.settings.minecraft_jar.clone().unwrap_or(minecraft);
         self.prepare_log.clear();
         self.prepare_error = None;
         self.prepare_fix = None;

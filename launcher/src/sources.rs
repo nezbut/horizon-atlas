@@ -12,6 +12,9 @@ use std::io::Read;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::AtomicUsize;
 
+mod atlas_jar;
+pub use atlas_jar::from_jar;
+
 /// What a version's research-lock.json pins about the game files.
 pub struct Pins {
     pub version: String,

@@ -1308,6 +1308,7 @@ impl Launcher {
                         .map_or_else(|| tr("Not found").into(), short),
                     None,
                 ));
+                items.extend(self.atlas_jar_items());
             }
             let mut menu = ui::popover(290.)
                 .id("folder-menu")
@@ -1331,6 +1332,7 @@ impl Launcher {
                                 let _ = std::fs::create_dir_all(p);
                                 crate::glass_toast::open(cx, p);
                             }
+                            None if this.atlas_jar_pick(key, cx) => {}
                             None => this.choose_folder(cx),
                         }
                         cx.notify();

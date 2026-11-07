@@ -904,7 +904,8 @@ pub(super) enum Cmd {
     },
     /// Show the launcher's settings, or set one (the Settings page): selected-version TAG
     /// (use this version for the selected Horizon instance), game-architecture auto|x64|arm64,
-    /// minecraft-dir PATH, server-dir PATH ("default" resets a folder), install-new-versions
+    /// minecraft-dir PATH, minecraft-jar PATH (your own Minecraft client jar; "default"
+    /// clears it), server-dir PATH ("default" resets a folder), install-new-versions
     /// on|off, prune-old-versions on|off (delete old versions after an install, keeping the
     /// ones instances use and the newest few), keep-versions N (how many of the
     /// newest to keep; "default" is 2), proxy http://host:port|socks5://host:port

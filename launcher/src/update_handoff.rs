@@ -573,8 +573,8 @@ fn install(staged: &Staged) -> Result<(), String> {
     let target = backend::update_target();
     let installed = backend::installed_launcher_version(&target);
     let Some(staged) = still_wanted(installed.as_deref(), staged, || {
-        let snapshot = crate::dist::snapshot()?;
-        backend::offered_stage(&snapshot, &work, staged, &backend::own_tag())
+        // Atlas: proven again by Atlas's own signature, never by Horizon's list.
+        crate::atlas_release_source::offered_stage(&work, staged, &backend::own_tag())
             .map_err(|why| format!("{} was not installed: {why}", staged.tag))
     })?
     else {

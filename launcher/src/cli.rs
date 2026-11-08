@@ -1966,11 +1966,16 @@ fn update(check: bool, as_json: bool) -> Result<(), String> {
             "horizon": updates.horizon.as_ref().map(|r| &r.tag),
             "launcher": updates.launcher.as_ref().and_then(|r| backend::launcher_version(&r.tag)),
             "launcher_current": backend::VERSION,
+            "launcher_error": updates.launcher_error.as_deref(),
+            "horizon_error": updates.horizon_error.as_deref(),
         }));
         return Ok(());
     }
     match &updates.horizon {
-        None => println!("Horizon: up to date."),
+        None => match &updates.horizon_error {
+            Some(e) => println!("Horizon: couldn't check for updates: {e}"),
+            None => println!("Horizon: up to date."),
+        },
         Some(r) if check => println!("Horizon: {} is available.", r.tag),
         Some(r) => {
             let tag =
@@ -1979,7 +1984,10 @@ fn update(check: bool, as_json: bool) -> Result<(), String> {
         }
     }
     match &updates.launcher {
-        None => println!("Launcher: {} is up to date.", backend::VERSION),
+        None => match &updates.launcher_error {
+            Some(e) => println!("Launcher: couldn't check for updates: {e}"),
+            None => println!("Launcher: {} is up to date.", backend::VERSION),
+        },
         Some(r) => {
             let version = backend::launcher_version(&r.tag).unwrap_or_default();
             if check {

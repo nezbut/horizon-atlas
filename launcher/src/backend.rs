@@ -3555,6 +3555,11 @@ impl Logged {
 pub struct Updates {
     pub horizon: Option<Release>,
     pub launcher: Option<Release>,
+    /// Why Atlas's launcher releases could not be read: said instead of calling a launcher that
+    /// was never heard about up to date.
+    pub launcher_error: Option<String>,
+    /// Why Horizon's list could not be read, when Atlas's own launcher check still answered.
+    pub horizon_error: Option<String>,
 }
 
 /// The newest Horizon build with a build here (the current Nightly), if it isn't installed and
@@ -3588,7 +3593,11 @@ fn launcher_update_from(releases: &[Release], own: &str) -> Option<Release> {
 pub fn releases_and_updates(
     on_releases: impl FnOnce(Result<Vec<Release>, String>),
 ) -> Result<Updates, String> {
-    releases_and_updates_with(release_list, installed, launcher_releases_in, on_releases)
+    // Atlas: the launcher's own update is Atlas's (`atlas_release_source`), never Horizon's list's.
+    Ok(crate::atlas_release_source::own_update(
+        releases_and_updates_with(release_list, installed, launcher_releases_in, on_releases),
+        crate::atlas_release_source::check,
+    ))
 }
 
 fn releases_and_updates_with(
@@ -3617,6 +3626,7 @@ fn releases_and_updates_with(
     Ok(Updates {
         horizon,
         launcher: launcher_update(&launchers(list)),
+        ..Updates::default()
     })
 }
 
@@ -4359,8 +4369,9 @@ pub fn stage_update(release: &Release, progress: impl Fn(f32)) -> Result<Option<
         return Ok(None);
     }
     let asset = launcher_asset().unwrap_or_default();
+    // Atlas: its own release pins the archive and proves it, never Horizon's list.
     let (pinned, proof) =
-        launcher_pinned(&crate::dist::snapshot()?, &release.tag, &own_tag(), asset)?;
+        crate::atlas_release_source::launcher_pinned(&release.tag, &own_tag(), asset)?;
     let work = update_work_dir();
     remove_abandoned_stages(&work, std::time::SystemTime::now(), process_alive);
     let stage = new_stage_folder(&work)?;
@@ -4380,6 +4391,7 @@ pub fn stage_update(release: &Release, progress: impl Fn(f32)) -> Result<Option<
 /// The launcher archive `asset` of `tag`, as the snapshot offers it ([`offered_launcher`]), with
 /// the `SHA256SUMS` and signature that prove it. Each base's pair is checked together: a wrong
 /// pair gives way to the next base.
+#[cfg_attr(not(test), allow(dead_code))] // Atlas: atlas_release_source::launcher_pinned instead
 pub(crate) fn launcher_pinned(
     snapshot: &crate::dist::Snapshot,
     tag: &str,
@@ -4424,6 +4436,7 @@ fn offered_launcher<'a>(
 /// `staged` as the handoff's own snapshot still offers it to the launcher `own`: the stage's
 /// `SHA256SUMS` and signature checked again with today's roles, and the archive's SHA-256 taken
 /// from the list's pin, never from whoever started the handoff.
+#[cfg_attr(not(test), allow(dead_code))] // Atlas: atlas_release_source::offered_stage instead
 pub(crate) fn offered_stage(
     snapshot: &crate::dist::Snapshot,
     work: &Path,
@@ -5982,25 +5995,16 @@ pub fn {f}("
         assert!(update.asset.unwrap().0.ends_with(arm));
     }
 
-    /// Every asset a launcher looks for is one the release workflows build, sign and publish.
+    /// Every launcher asset a launcher looks for is one Atlas's release workflow builds and
+    /// publishes. The game's own assets come from upstream's releases, which Atlas does not build.
     #[test]
-    fn game_platform_assets_are_published() {
+    fn platform_assets_are_published() {
         let repo = Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
-        let read = |path: &str| fs::read_to_string(repo.join(path)).unwrap();
-        let build = read(".github/workflows/game-build.yml");
-        let nightly = read(".github/workflows/nightly-build.yml");
-        for (os, arch, game, _launcher_asset) in PLATFORMS {
+        let release = fs::read_to_string(repo.join(".github/workflows/atlas-release.yml")).unwrap();
+        for (os, arch, _, launcher_asset) in PLATFORMS {
             assert!(
-                build.contains(&format!("asset: {game}")),
-                "game-build.yml builds no {game}"
-            );
-            // Signed (SHA256SUMS), then published. Windows ARM64's and, for a snapshot, Intel
-            // macOS's build may fail without holding the release, so both steps name them again.
-            let named = nightly.matches(&format!("dist/{game}")).count();
-            let optional = matches!((os, arch), ("windows", "aarch64") | ("macos", "x86_64"));
-            assert!(
-                named == 2 || (optional && named > 2),
-                "nightly-build.yml must sign and publish {game} ({os} {arch})"
+                release.contains(&format!("asset: {launcher_asset}")),
+                "atlas-release.yml builds no {launcher_asset} ({os} {arch})"
             );
         }
     }

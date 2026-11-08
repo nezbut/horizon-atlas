@@ -1,0 +1,5 @@
+# The public keys Atlas's own launcher releases are signed with (launcher/src/atlas_release_source.rs): one
+# base64 Ed25519 key per line. They verify Atlas's launcher updates and nothing else; Horizon's game builds are
+# checked with upstream's keys (crates/horizon-release-sign/release-keys.txt), which never verify an Atlas
+# release. The private key is the RELEASE_SIGNING_KEY secret of nezbut/horizon-atlas's `release` environment.
+# With no key here, every Atlas launcher update is refused.

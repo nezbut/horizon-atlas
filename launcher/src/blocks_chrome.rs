@@ -397,7 +397,7 @@ impl Launcher {
                         ),
                 )
             }
-            None => {}
+            None => foot = foot.children(self.atlas_sidebar_offer(update, cx)),
         }
         if !self.links.discord.is_empty() {
             foot = foot.child(link(

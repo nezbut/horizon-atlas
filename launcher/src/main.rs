@@ -19,6 +19,7 @@ pub(crate) use widgets::*;
 mod a11y;
 mod agents_page;
 mod atlas_jar;
+mod atlas_updates;
 mod blocks;
 mod build_mode;
 mod cli;

@@ -567,4 +567,15 @@ mod tests {
         assert_eq!(found.horizon_error.as_deref(), Some("list down"));
         assert!(found.horizon.is_none());
     }
+
+    /// `patch: own-keys`: Atlas's key verifies Atlas's launcher updates and nothing else. It is the
+    /// one key of Atlas's file, and not one of upstream's release keys, which verify the game.
+    #[test]
+    fn atlas_key_is_atlas_own_and_not_upstream() {
+        let atlas =
+            horizon_release_sign::parse_keys("OAIgGOxMjzfWZG8VPh1NN5tCKXV54/MmdJBoo/hWfMs=")
+                .unwrap();
+        assert_eq!(keys(), atlas);
+        assert!(!horizon_release_sign::trusted_keys().contains(&atlas[0]));
+    }
 }

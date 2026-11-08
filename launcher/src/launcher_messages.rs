@@ -398,7 +398,8 @@ impl Launcher {
                 }
                 Msg::Updates(Ok(updates)) => {
                     self.checking_updates = false;
-                    self.update_error = None;
+                    // Atlas: Horizon's list may fail while Atlas's own launcher check answered.
+                    self.update_error = updates.horizon_error.clone();
                     self.updates = *updates;
                     // Back online: a check that couldn't be made is made now.
                     if self.held.unknown() {
@@ -407,8 +408,12 @@ impl Launcher {
                     if self.settings.auto_install() {
                         self.install_update();
                     }
+                    // Atlas: by itself only with "Update the launcher automatically" on; off, the
+                    // sidebar and Settings offer it (`atlas_updates.rs`).
                     if let Some(release) = self.updates.launcher.clone() {
-                        self.update_launcher(release);
+                        if self.atlas_update_goes_on() {
+                            self.update_launcher(release);
+                        }
                     }
                 }
                 Msg::Updates(Err(e)) => {

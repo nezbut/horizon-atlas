@@ -269,6 +269,7 @@ fn chinese_translations_are_complete() {
         "Ctrl K",
         "Esc",
         "Horizon",
+        "Horizon Atlas",
         "Horizon SMP",
         "Iris",
         "Java Edition",

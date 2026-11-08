@@ -686,6 +686,7 @@ impl Launcher {
         let notice = self.launcher_update().sidebar();
         if open {
             foot = foot.children(notice.map(|notice| self.rail_update_card(notice, soft, cx)));
+            foot = foot.children(self.atlas_rail_offer(cx));
         }
 
         // Discord keeps its own blurple in every theme, as the icon at rest and the fill under the
@@ -785,7 +786,10 @@ impl Launcher {
                     .absolute()
                     .top(px(9.))
                     .left(px(27.))
-                    .when(open || notice.is_none(), |d| d.invisible())
+                    .when(
+                        open || (notice.is_none() && !self.atlas_offers_update()),
+                        |d| d.invisible(),
+                    )
                     .child(ui::dot(Tone::Accent(soft))),
             )
             .on_click(cx.listener(|this, _: &ClickEvent, _, cx| {

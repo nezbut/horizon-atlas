@@ -123,6 +123,19 @@ impl Launcher {
                 backend::VERSION,
                 trf("the update failed: {error}", &[("error", e)])
             ),
+            // Atlas: a check of Atlas's releases that failed is said, never "up to date".
+            Idle(_)
+                if self.updates.launcher.is_none()
+                    && self.updates.launcher_error.is_some()
+                    && !self.checking_updates =>
+            {
+                let error = self.updates.launcher_error.as_deref().unwrap_or_default();
+                format!(
+                    "{}  ·  {}",
+                    backend::VERSION,
+                    trf("Not checked: {error}", &[("error", error)])
+                )
+            }
             Idle(_) => launcher_idle_status(
                 self.updates
                     .launcher

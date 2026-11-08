@@ -337,7 +337,7 @@ fn focus_open_window(holder: Option<u32>) -> bool {
             // The holder's pid had not landed in the lock yet: any other launcher's window.
             None => pid != std::process::id(),
         };
-        if ours && window_title(hwnd).starts_with("Horizon Launcher") {
+        if ours && window_title(hwnd).starts_with("Horizon Atlas") {
             search.found = hwnd;
             return 0;
         }

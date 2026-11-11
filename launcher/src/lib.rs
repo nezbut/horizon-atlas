@@ -1,6 +1,7 @@
 //! The launcher's core, shared by the GUI, the CLI and the MCP server.
 pub mod account;
 pub mod agents;
+pub mod atlas_install;
 pub mod atlas_release_source;
 pub mod backend;
 pub mod browser;

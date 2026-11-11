@@ -20,16 +20,21 @@ use std::path::{Path, PathBuf};
 use winreg::enums::{HKEY_CURRENT_USER, KEY_READ, KEY_WRITE};
 use winreg::RegKey;
 
-pub const APP_NAME: &str = "Horizon Launcher";
+pub const APP_NAME: &str = "Horizon Atlas Launcher";
 const BINARY: &str = "horizon-launcher.exe";
-const PUBLISHER: &str = "Horizon";
-const ABOUT_URL: &str = horizon_addresses::LAUNCHER_ABOUT;
-const UNINSTALL_KEY: &str = r"Software\Microsoft\Windows\CurrentVersion\Uninstall\HorizonLauncher";
-const OWN_KEY: &str = r"Software\Horizon\Launcher";
+const PUBLISHER: &str = "Horizon Atlas";
+const ABOUT_URL: &str = "https://github.com/nezbut/horizon-atlas";
+const UNINSTALL_KEY: &str = r"Software\Microsoft\Windows\CurrentVersion\Uninstall\HorizonAtlas";
+const OWN_KEY: &str = r"Software\Horizon\Atlas";
 const ASIDE_PREFIX: &str = "horizon-launcher-uninstall-";
 
 pub use crate::setup_args::Mode;
 use crate::setup_args::{classify, Invocation};
+
+// Atlas installs beside the official launcher, and removes its own old install from there.
+#[path = "installer_atlas.rs"]
+mod atlas;
+pub use atlas::{install_atlas, offers_data_removal, old_atlas_install, remove_old_atlas};
 
 /// The parts of the work, for the progress line.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -48,8 +53,10 @@ pub struct Options {
     /// The directory containing the installed executable.
     pub dir: PathBuf,
     pub desktop: bool,
-    /// Uninstall only: also delete the launcher's data folder.
+    /// Uninstall only: also delete Atlas's own folder in the (shared) data folder.
     pub remove_data: bool,
+    /// Install only: then remove an old Atlas install from the official launcher's folder.
+    pub remove_old: bool,
 }
 
 impl Options {
@@ -59,6 +66,7 @@ impl Options {
             dir: installed().map(|i| i.dir).unwrap_or_else(default_dir),
             desktop: true,
             remove_data: false,
+            remove_old: true,
         }
     }
 }
@@ -449,7 +457,7 @@ fn running_launchers() -> Vec<u32> {
 /// Asks a launcher that is still open to quit (a window closing is how it shuts down), waits a
 /// few seconds, and ends what stays: the player pressed Uninstall, and its files are going.
 /// The game a launcher started is another process and keeps running.
-fn close_running_launchers(progress: &impl Fn(Step, f32)) {
+fn close_running_launchers(dir: &Path, progress: &impl Fn(Step, f32)) {
     let taskkill = |pid: u32, force: bool| {
         let mut cmd = crate::process::command("taskkill");
         cmd.args(["/PID", &pid.to_string()]);
@@ -458,7 +466,7 @@ fn close_running_launchers(progress: &impl Fn(Step, f32)) {
         }
         let _ = cmd.output();
     };
-    let mut pids = running_launchers();
+    let mut pids = atlas::launchers_in(dir, running_launchers());
     if pids.is_empty() {
         return;
     }
@@ -468,7 +476,7 @@ fn close_running_launchers(progress: &impl Fn(Step, f32)) {
     }
     for _ in 0..30 {
         std::thread::sleep(std::time::Duration::from_millis(250));
-        pids = running_launchers();
+        pids = atlas::launchers_in(dir, running_launchers());
         if pids.is_empty() {
             return;
         }
@@ -481,6 +489,7 @@ fn close_running_launchers(progress: &impl Fn(Step, f32)) {
 
 /// The data location the player moved the launcher's data to (Settings > Data folder), when
 /// [`backend::data_dir`] follows it: not under `HORIZON_LAUNCHER_HOME`, which comes first.
+#[allow(dead_code)] // Atlas: only the removal of the shared data folder asked for it
 fn moved_location() -> Option<Roots> {
     if std::env::var_os("HORIZON_LAUNCHER_HOME").is_some_and(|p| !p.is_empty()) {
         return None;
@@ -513,6 +522,7 @@ fn builds_are_launchers(builds: &Path, data: &Path, location: Option<&Roots>) ->
 /// `builds` is asked first: a profile whose name isn't ASCII keeps its build folder in
 /// %ProgramData% under a random name that only `data` remembers (`backend::build_dir`), so once
 /// `data` is gone the name is gone with it.
+#[cfg_attr(not(test), allow(dead_code))] // Atlas: `atlas::remove_own_data` instead
 fn remove_data_and_builds(
     data: &Path,
     location: Option<&Roots>,
@@ -541,10 +551,14 @@ fn remove_data_and_builds(
 
 /// Takes the install away. Returns what could not be removed (a file in use, say).
 pub fn uninstall(remove_data: bool, progress: impl Fn(Step, f32)) -> Result<Vec<String>, String> {
+    // An old Atlas copy in the official launcher's folder (its old Apps entry) removes itself.
+    if let Some(old) = atlas::running_from_old_install() {
+        return atlas::uninstall_old(&old, remove_data);
+    }
     let dir = registered()
-        .ok_or("Horizon Launcher is not installed for this account.")?
+        .ok_or_else(|| format!("{APP_NAME} is not installed for this account."))?
         .dir;
-    close_running_launchers(&progress);
+    close_running_launchers(&dir, &progress);
     clean_aside(&dir);
     let exe = dir.join(BINARY);
     let own = backend::exe_path().to_path_buf();
@@ -599,13 +613,9 @@ pub fn uninstall(remove_data: bool, progress: impl Fn(Step, f32)) -> Result<Vec<
 
     if remove_data {
         progress(Step::Data, 0.8);
-        let data = backend::data_dir();
-        let location = moved_location();
-        remove_data_and_builds(&data, location.as_ref(), backend::build_dir, &mut left);
-        remove_moved_cargo_home(
-            crate::rust_toolchain::moved_cargo_home().as_deref(),
-            &mut left,
-        );
+        // The data folder and the moved Cargo home are shared with the official launcher: only
+        // Atlas's own folder in the data goes.
+        atlas::remove_own_data(&mut left);
     }
     progress(Step::Data, 1.0);
     Ok(left)
@@ -616,6 +626,7 @@ pub fn uninstall(remove_data: bool, progress: impl Fn(Step, f32)) -> Result<Vec<
 /// its folder there when nothing else is in it. It is the launcher's own, made for no other data.
 /// While a native build of another data folder holds it, it stays, and `left` says so; the claim
 /// is held until its lock file is gone (`rust_toolchain::remove_moved_cargo_home_lock`).
+#[cfg_attr(not(test), allow(dead_code))] // Atlas: shared with the official launcher, so it stays
 fn remove_moved_cargo_home(home: Option<&Path>, left: &mut Vec<String>) {
     let Some(home) = home else {
         return;
@@ -688,8 +699,12 @@ pub fn run_quiet() -> Option<i32> {
                 );
             }
             options.desktop = flag("--desktop-shortcut");
-            Some(match install(&options, |_, _| {}) {
-                Ok(exe) => {
+            options.remove_old = flag("--remove-old-atlas");
+            Some(match install_atlas(&options, |_, _| {}) {
+                Ok((exe, left)) => {
+                    for item in left {
+                        eprintln!("Not removed: {item}");
+                    }
                     println!("{}", exe.display());
                     0
                 }
@@ -724,11 +739,20 @@ mod tests {
     fn scripted_setup_accepts_the_standard_folder_or_its_parent() {
         assert_eq!(
             folder_for(Path::new(r"C:\Games")),
-            PathBuf::from(r"C:\Games\Horizon Launcher")
+            PathBuf::from(r"C:\Games\Horizon Atlas Launcher")
         );
         assert_eq!(
-            folder_for(Path::new(r"C:\Games\horizon launcher")),
-            PathBuf::from(r"C:\Games\horizon launcher")
+            folder_for(Path::new(r"C:\Games\horizon atlas launcher")),
+            PathBuf::from(r"C:\Games\horizon atlas launcher")
+        );
+        // The official launcher's folder, picked, gets Atlas's own inside it: never installed over.
+        assert_eq!(
+            folder_for(Path::new(
+                r"C:\Users\a\AppData\Local\Programs\Horizon Launcher"
+            )),
+            PathBuf::from(
+                r"C:\Users\a\AppData\Local\Programs\Horizon Launcher\Horizon Atlas Launcher"
+            )
         );
     }
 

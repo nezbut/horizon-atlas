@@ -302,6 +302,7 @@ impl Launcher {
             accounts: Accounts::load(),
             #[cfg(target_os = "linux")]
             storage_note: None,
+            atlas: atlas_ui::AtlasUi::load(),
             auth_status: HashMap::new(),
             auth_progress: HashMap::new(),
             profile_heads: profile_heads::Heads::default(),

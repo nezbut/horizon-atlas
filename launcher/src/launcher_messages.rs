@@ -1190,9 +1190,11 @@ pub(crate) mod tests {
             }],
             "selected": STATUS_TEST_UUID,
         });
-        std::fs::create_dir_all(home).unwrap();
+        // Atlas keeps its accounts in its own folder (`offline::atlas_dir`).
+        let atlas = home.join("atlas");
+        std::fs::create_dir_all(&atlas).unwrap();
         std::fs::write(
-            home.join("accounts.json"),
+            atlas.join("accounts.json"),
             serde_json::to_vec_pretty(&accounts).unwrap(),
         )
         .unwrap();

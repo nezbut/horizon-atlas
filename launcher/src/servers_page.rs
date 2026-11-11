@@ -106,6 +106,8 @@ pub(super) enum Field {
     JavaArgs,
     WindowWidth,
     WindowHeight,
+    /// The Profile tab's offline name, added or renamed (`atlas_profile.rs`).
+    AtlasName,
 }
 
 #[derive(Clone, Copy, PartialEq, Debug)]

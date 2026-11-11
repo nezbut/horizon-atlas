@@ -35,6 +35,7 @@
   "{name}'s skin": "{name}'s skin",
   "{name}'s skin is kept.": "{name}'s skin is kept.",
   "{name}: a name is 3 to 16 letters, digits or _": "{name}: a name is 3 to 16 letters, digits or _",
+  "Horizon Atlas doesn't support Microsoft sign-in yet.": "Horizon Atlas doesn't support Microsoft sign-in yet.",
   "\"I'm playing\" ping": "\"I'm playing\" ping",
   ", {count} listed by their Modrinth download": ", {count} listed by their Modrinth download",
   "--timings and --verbose cannot be used with --json.": "--timings and --verbose cannot be used with --json.",

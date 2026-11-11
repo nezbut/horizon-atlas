@@ -1094,6 +1094,7 @@ impl Launcher {
                 &t,
             )
         });
+        let sign_in = sign_in.filter(|_| !self.atlas_hides_sign_in());
         // Subtle Sponsor link in the top bar so it stays accessible without cluttering Versions.
         let sponsor = (!self.links.sponsor.is_empty()).then(|| {
             let url = self.links.sponsor.clone();

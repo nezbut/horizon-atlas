@@ -3,6 +3,7 @@ pub mod account;
 pub mod agents;
 #[cfg(target_os = "android")]
 pub mod android;
+pub mod atlas_install;
 pub mod atlas_release_source;
 pub mod backend;
 pub mod browser;

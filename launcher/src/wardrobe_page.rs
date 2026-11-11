@@ -1965,7 +1965,7 @@ mod tests {
         let accounts =
             serde_json::json!({"accounts": [player(A, "A"), player(B, "B")], "selected": A});
         std::fs::write(
-            backend::data_dir().join("accounts.json"),
+            backend::data_dir().join("atlas").join("accounts.json"),
             accounts.to_string(),
         )
         .unwrap();

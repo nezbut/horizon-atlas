@@ -826,6 +826,7 @@ impl Launcher {
             Field::MemoryLimit => self.memory_enter(),
             Field::ShopGift => self.shop.find_soon = true,
             Field::ServerName | Field::ServerAddress => self.add_server(),
+            Field::AtlasName => self.atlas_name_enter(),
         }
     }
 

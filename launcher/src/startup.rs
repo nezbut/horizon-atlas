@@ -714,6 +714,11 @@ fn run_launcher() {
     // watches for the lock: the lock is the proof the claim is a live launcher.
     let mut _pending_claim: Option<std::fs::File> = None;
     if setup_window.is_none() {
+        if let Some(code) = horizon_launcher::offline::cli::from_env() {
+            std::process::exit(code);
+        }
+    }
+    if setup_window.is_none() {
         if let Some(code) = cli::run() {
             std::process::exit(code);
         }
@@ -737,7 +742,7 @@ fn run_launcher() {
         // again as the lock is taken. A benchmark child measures its
         // own window and never joins the gate.
         if !perf::Bench::wanted() {
-            let lock_path = backend::data_dir().join("launcher.lock");
+            let lock_path = horizon_launcher::offline::atlas_dir().join("launcher.lock");
             if restarted || cli::new_window_requested() {
                 // Establish the (locked, published) claim before relying on
                 // the main lock being occupied: an ordinary launch in the
@@ -782,8 +787,8 @@ fn run_launcher() {
     crate::gamescope::set_scale();
     // The GPU's texture limit, which caps the pictures made from disk (`picture_cache`).
     horizon_launcher::pictures::probe_gpu_limit();
-    let focus_request_path = backend::data_dir().join("launcher.focus");
-    let focus_ack_path = backend::data_dir().join("launcher.focus-ack");
+    let focus_request_path = horizon_launcher::offline::atlas_dir().join("launcher.focus");
+    let focus_ack_path = horizon_launcher::offline::atlas_dir().join("launcher.focus-ack");
     gpui_platform::application()
         .with_assets(blocks::Assets)
         // `move`: the closure owns `setup_window`; `run` wants it to outlive this frame.

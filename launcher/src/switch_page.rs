@@ -47,6 +47,9 @@ fn account_menu_subtitle_color(needs_sign_in: bool, t: &Theme) -> Hsla {
 impl Launcher {
     /// The chip's two lines: the name that plays, and how.
     pub(super) fn who_plays(&self) -> (String, &'static str) {
+        if let Some(who) = self.atlas_who_plays() {
+            return who;
+        }
         match self.accounts.selected() {
             Some(a) => (a.name.clone(), tr("Microsoft account")),
             None => (String::new(), tr("Sign in with Microsoft")),
@@ -54,6 +57,9 @@ impl Launcher {
     }
 
     pub(super) fn play_as(&mut self, uuid: &str) {
+        if self.atlas_play_as(uuid) {
+            return;
+        }
         let mut accounts = Accounts::load();
         let done = accounts.play_as(uuid).and_then(|()| accounts.save());
         match done {
@@ -65,7 +71,9 @@ impl Launcher {
 
     /// Everyone the player can play as (each account's UUID, name, subtitle, and sign-in flag).
     pub(super) fn players(&self) -> Vec<AccountMenuRow> {
-        account_menu_rows(&self.accounts.accounts, &self.auth_status)
+        let mut rows = account_menu_rows(&self.accounts.accounts, &self.auth_status);
+        rows.extend(self.atlas_players());
+        rows
     }
 
     /// The menu under the account chip, while open.
@@ -74,7 +82,7 @@ impl Launcher {
             return None;
         }
         let t = self.theme;
-        let now = self.accounts.selected().map(|a| a.uuid.clone());
+        let now = self.atlas_chosen();
         let mut menu = div()
             .id("account-menu")
             .absolute()
@@ -152,7 +160,7 @@ impl Launcher {
                 .child(tr("Manage accounts"))
                 .on_click(cx.listener(|this, _: &ClickEvent, _, cx| {
                     this.account_menu = false;
-                    this.go(Page::Settings);
+                    this.go(Page::Profile);
                     cx.notify();
                 })),
         );

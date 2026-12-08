@@ -7,7 +7,8 @@
 
 Upstream tags live in refs/upstream/tags/ (fetched with
 `git fetch upstream '+refs/tags/launcher@*:refs/upstream/tags/launcher@*'`),
-so they never mix with this repository's own launcher@X.Y.Z release tags.
+so they never mix with this repository's own launcher@X.Y.Z release tags. The stack may also sit on a commit of
+upstream's main (refs/remotes/upstream/main) that no tag names: its base is then written main@<sha>.
 """
 
 import json
@@ -34,7 +35,10 @@ CODE_SPAN_RE = re.compile(r"(?<!`)(`+)(?!`).*?(?<!`)\1(?!`)")
 MENTION_RE = re.compile(r"(?<![\w`/])@[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})")
 ISSUE_RE = re.compile(r"(?<![\w&/\[])#(\d+)(?!\w)")
 UPSTREAM_REFS = "refs/upstream/tags"
+UPSTREAM_MAIN = "refs/remotes/upstream/main"
 TAG_RE = re.compile(r"launcher@(\d+)\.(\d+)\.(\d+)")
+# An upstream base that is a commit of upstream's main, not a launcher tag.
+MAIN_BASE_RE = re.compile(r"main@([0-9a-f]{7,40})")
 WORKFLOWS_DIR = ".github/workflows"
 # actionlint's runner labels for the workflows in the tree, which in Atlas are only Atlas's own.
 ACTIONLINT_CONFIG = ".github/actionlint.yaml"
@@ -87,7 +91,16 @@ def next_atlas_version(tags: list[str]) -> str:
     return f"{major}.{minor}.{patch + 1}"
 
 
+def parse_main_base(name: str) -> str | None:
+    """The commit of an upstream base written `main@<sha>` (7 to 40 hex digits), or None."""
+    match = MAIN_BASE_RE.fullmatch(name)
+    return match[1] if match else None
+
+
 def release_title(atlas_version: str, upstream_tag: str) -> str:
+    sha = parse_main_base(upstream_tag)
+    if sha is not None:
+        return f"Horizon Atlas {atlas_version} · based on Horizon main {sha[:7]}"
     upstream_version = upstream_tag.removeprefix("launcher@")
     return f"Horizon Atlas {atlas_version} · based on Horizon launcher {upstream_version}"
 
@@ -243,17 +256,22 @@ def release_notes(
     repository: str,
 ) -> str:
     """The release body: what Atlas is, what to download, upstream's notes since the previous Atlas release's
-    base (newest first), and where this release's licence and source are."""
+    base (newest first), and where this release's licence and source are.
+
+    `upstream_tag` may also be a commit of upstream's main, `main@<sha>`: no launcher release, so no notes."""
+    sha = parse_main_base(upstream_tag)
     upstream_version = upstream_tag.removeprefix("launcher@")
     version = parse_launcher_tag(f"launcher@{atlas_version}")
     upstream = parse_launcher_tag(f"launcher@{upstream_version}")
-    if version is None or upstream is None:
+    if version is None or (upstream is None and sha is None):
         raise ValueError(f"not X.Y.Z: {atlas_version!r} or {upstream_tag!r}")
 
     published = _published_launcher_releases(upstream_releases)
     previous = _previous_atlas(version, atlas_releases)
     base = previous[1] if previous else None
-    if base is None:
+    if sha is not None:
+        covered = []
+    elif base is None:
         covered = [upstream]
     elif base < upstream:
         covered = sorted({found for found in published if base < found <= upstream} | {upstream}, reverse=True)
@@ -271,15 +289,20 @@ def release_notes(
         sections.append(
             f"And {more} older Horizon launcher release{plural}: see [Horizon's releases]({UPSTREAM_RELEASES_URL})."
         )
-    if not covered:
+    if sha is not None:
+        sections.append(
+            f"Horizon's `main` at commit `{sha[:7]}` is not a launcher release: Horizon has published no notes for it."
+        )
+    elif not covered:
         sections.append(f"Nothing: Atlas {_dotted(previous[0])} was already based on Horizon launcher {_dotted(base)}.")
 
     site = f"https://github.com/{repository}"
     license_file = f"[LICENSE]({site}/blob/launcher%40{atlas_version}/LICENSE)"
     licence = f"{license_id} ({license_file})" if license_id else f"see {license_file}"
+    based = f"Horizon's launcher from its `main` at commit `{sha[:7]}`" if sha else f"Horizon launcher {upstream_version}"
     return "\n\n".join(
         [
-            f"Horizon Atlas {atlas_version} is Horizon launcher {upstream_version} with Atlas's changes: play "
+            f"Horizon Atlas {atlas_version} is {based} with Atlas's changes: play "
             "without a Microsoft account (offline names with skins and capes), your own copy of Minecraft, and its "
             "own install beside the official launcher.",
             "**Windows:** download `horizon-launcher-setup.exe` below and run it "
@@ -314,16 +337,48 @@ def _upstream_tag_names(repo: Path, merged_into_head: bool = False) -> list[str]
     return [ref.removeprefix(f"{UPSTREAM_REFS}/") for ref in refs]
 
 
+def _commit(repo: Path, ref: str) -> str | None:
+    found = _git(repo, "rev-parse", "--verify", "-q", f"{ref}^{{commit}}", check=False)
+    return found.stdout.strip() if found.returncode == 0 else None
+
+
+def base_commit(repo: Path) -> str | None:
+    """The upstream commit Atlas's stack sits on: the newest commit of HEAD's history that one of upstream's tags or
+    its main (when fetched) also holds."""
+    candidates = [f"{UPSTREAM_REFS}/{name}^{{commit}}" for name in _upstream_tag_names(repo, merged_into_head=True)]
+    if _commit(repo, UPSTREAM_MAIN) is not None:
+        found = _git(repo, "merge-base", "HEAD", UPSTREAM_MAIN, check=False)
+        if found.returncode == 0:
+            candidates.append(found.stdout.strip())
+    if not candidates:
+        return None
+    newest = _git(repo, "merge-base", "--independent", *candidates).stdout.split()
+    return newest[0] if newest else None
+
+
 def current_base(repo: Path) -> str | None:
-    return latest_launcher_tag(_upstream_tag_names(repo, merged_into_head=True))
+    """The upstream base, named: the newest upstream tag at the commit the stack sits on, else `main@<sha7>`."""
+    commit = base_commit(repo)
+    if commit is None:
+        return None
+    listing = _git(
+        repo, "for-each-ref", "--format=%(refname) %(objectname) %(*objectname)", f"{UPSTREAM_REFS}/launcher@*"
+    ).stdout
+    at = [
+        ref.removeprefix(f"{UPSTREAM_REFS}/")
+        for ref, *objects in (line.split() for line in listing.splitlines())
+        if commit in objects
+    ]
+    return latest_launcher_tag(at) or f"main@{commit[:7]}"
 
 
 def new_tag(repo: Path) -> str | None:
+    """The newest upstream launcher tag, when it is newer than every upstream tag the stack already holds."""
     newest = latest_launcher_tag(_upstream_tag_names(repo))
     if newest is None:
         return None
-    base = current_base(repo)
-    if base is not None and parse_launcher_tag(newest) <= parse_launcher_tag(base):
+    held = latest_launcher_tag(_upstream_tag_names(repo, merged_into_head=True))
+    if held is not None and parse_launcher_tag(newest) <= parse_launcher_tag(held):
         return None
     return newest
 
@@ -462,7 +517,7 @@ def conflict_report(repo: Path, old_base: str, new_ref: str) -> str:
     short = _git(repo, "rev-parse", "--short", commit).stdout.strip()
     old_ref = f"{UPSTREAM_REFS}/{old_base}"
     if _git(repo, "rev-parse", "--verify", "-q", f"{old_ref}^{{commit}}", check=False).returncode != 0:
-        old_ref = old_base
+        old_ref = parse_main_base(old_base) or old_base
     paths = sorted(_unmerged_paths(repo), key=lambda path: (_is_upstream_workflow(path), path))
 
     body = [
@@ -678,13 +733,19 @@ def _stopped_subject(repo: Path) -> str | None:
 def rebase_onto(repo: Path, new_ref: str, report: Path | None = None) -> RebaseResult:
     """Replay Atlas's commits after its upstream base onto `new_ref` (a tag's ref, or a branch like upstream/main).
 
-    Conflicts that need no human are resolved on the way; on any other the rebase is aborted and the
-    patch it stopped on named. On success `base` is `new_ref`, otherwise the unchanged old base tag.
+    The commits replayed are those after the exact upstream commit the stack sits on, `git merge-base HEAD
+    new_ref` (for a stack on a tag, that tag). Conflicts that need no human are resolved on the way; on any other
+    the rebase is aborted and the patch it stopped on named. On success `base` is `new_ref`, otherwise the
+    unchanged old base (`current_base`).
     """
     base = current_base(repo)
     if base is None:
-        raise ValueError(f"HEAD has no upstream launcher tag in {UPSTREAM_REFS}/ as an ancestor")
-    done = _rebase(repo, "--onto", new_ref, f"{UPSTREAM_REFS}/{base}")
+        raise ValueError(f"HEAD has no upstream launcher tag in {UPSTREAM_REFS}/ or upstream main as an ancestor")
+    old = _git(repo, "merge-base", "HEAD", new_ref, check=False)
+    if old.returncode != 0:
+        sys.stderr.write(old.stderr or f"HEAD and {new_ref} have no commit in common\n")
+        return RebaseResult(ok=False, failed_patch=None, base=base)
+    done = _rebase(repo, "--onto", new_ref, old.stdout.strip())
     rounds = 0
     resolved = []
     while done.returncode != 0 and rounds < MAX_RESOLVE_ROUNDS:
@@ -810,7 +871,7 @@ def main(argv: list[str], repo: Path | None = None) -> int:
         command == "release-notes"
         and len(args) == 4
         and parse_launcher_tag(f"launcher@{args[0]}")
-        and parse_launcher_tag(f"launcher@{args[1].removeprefix('launcher@')}")
+        and (parse_launcher_tag(f"launcher@{args[1].removeprefix('launcher@')}") or parse_main_base(args[1]))
     ):
         # Missing or unreadable release lists only shorten the notes: they never fail a release.
         print(

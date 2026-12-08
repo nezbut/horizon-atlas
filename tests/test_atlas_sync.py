@@ -175,6 +175,15 @@ class TagParsingTests(unittest.TestCase):
             "Horizon Atlas 0.1.0 · based on Horizon launcher 0.2.50",
         )
 
+    def test_release_title_on_upstream_main_names_its_commit(self):
+        for base in ("main@9d34ec81cf", "main@9d34ec8", f"main@9d34ec81cf{'0' * 30}"):
+            with self.subTest(base=base):
+                self.assertEqual(
+                    atlas_sync.release_title("0.4.0", base), "Horizon Atlas 0.4.0 · based on Horizon main 9d34ec8"
+                )
+        for name in ("main@9d34ec", "main@9D34EC81CF", "main@", "main", "upstream/main"):
+            self.assertIsNone(atlas_sync.parse_main_base(name), name)
+
 
 class RebaseTests(SyncFixture):
     def test_rebase_replays_patches_onto_the_new_tag(self):
@@ -210,6 +219,78 @@ class RebaseTests(SyncFixture):
         git(self.atlas, "tag", "launcher@9.9.9")
         self.assertEqual(atlas_sync.current_base(self.atlas), "launcher@0.2.50")
         self.assertEqual(atlas_sync.new_tag(self.atlas), "launcher@0.2.51")
+
+
+class MainBaseTests(SyncFixture):
+    """A stack on a commit of upstream's main that no tag names (Atlas 0.4.0 on upstream's signed lists)."""
+
+    def fetch(self, *refspecs):
+        git(self.atlas, "fetch", "-q", str(self.upstream), *refspecs)
+
+    def atlas_on_upstream_main(self):
+        commit_file(self.upstream, "d.txt", "main\n", "c3")
+        init_repo(self.atlas)
+        self.fetch("+refs/tags/launcher@*:refs/upstream/tags/launcher@*", "+refs/heads/main:refs/remotes/upstream/main")
+        git(self.atlas, "reset", "-q", "--hard", "refs/remotes/upstream/main")
+        commit_file(self.atlas, "a.txt", "line patched\n", "patch: one")
+        commit_file(self.atlas, "b.txt", "mine\n", "patch: two")
+        return git(self.upstream, "rev-parse", "HEAD").strip()
+
+    def cli(self, *args):
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(io.StringIO()):
+            code = atlas_sync.main(list(args), repo=self.atlas)
+        return code, out.getvalue()
+
+    def test_the_base_is_main_at_the_commit_the_stack_sits_on(self):
+        sha = self.atlas_on_upstream_main()
+        self.assertEqual(atlas_sync.current_base(self.atlas), f"main@{sha[:7]}")
+        # Upstream's main moves on: the stack still sits on the same commit.
+        commit_file(self.upstream, "e.txt", "later\n", "c4")
+        self.fetch("+refs/heads/main:refs/remotes/upstream/main")
+        self.assertEqual(atlas_sync.current_base(self.atlas), f"main@{sha[:7]}")
+        # The tags the stack already holds are not new; base and next-version still answer.
+        self.assertIsNone(atlas_sync.new_tag(self.atlas))
+        git(self.atlas, "tag", "launcher@0.3.17")
+        self.assertEqual(self.cli("base"), (0, f"main@{sha[:7]}\n"))
+        self.assertEqual(self.cli("next-version"), (0, "0.3.18\n"))
+
+    def test_a_tag_at_that_commit_names_the_base(self):
+        sha = self.atlas_on_upstream_main()
+        git(self.upstream, "tag", "-a", "-m", "annotated", "launcher@0.2.52", sha)
+        self.fetch("+refs/tags/launcher@*:refs/upstream/tags/launcher@*")
+        self.assertEqual(atlas_sync.current_base(self.atlas), "launcher@0.2.52")
+
+    def test_a_newer_tag_replays_only_the_atlas_commits(self):
+        self.atlas_on_upstream_main()
+        commit_file(self.upstream, "e.txt", "later\n", "c4")
+        git(self.upstream, "tag", "launcher@0.2.52")
+        self.fetch("+refs/tags/launcher@*:refs/upstream/tags/launcher@*")
+        self.assertEqual(atlas_sync.new_tag(self.atlas), "launcher@0.2.52")
+
+        result = atlas_sync.rebase_patches(self.atlas, "launcher@0.2.52")
+
+        self.assertTrue(result.ok)
+        subjects = git(self.atlas, "log", "--format=%s").split("\n")[:5]
+        self.assertEqual(subjects, ["patch: two", "patch: one", "c4", "c3", "c2"])
+        self.assertEqual(atlas_sync.current_base(self.atlas), "launcher@0.2.52")
+        self.assertIsNone(atlas_sync.new_tag(self.atlas))
+
+    def test_a_conflict_from_main_names_the_patch_and_the_main_base(self):
+        sha = self.atlas_on_upstream_main()
+        (self.upstream / "a.txt").write_text("line upstream\n")
+        git(self.upstream, "commit", "-q", "-am", "c4")
+        git(self.upstream, "tag", "launcher@0.2.52")
+        self.fetch("+refs/tags/launcher@*:refs/upstream/tags/launcher@*")
+        head = git(self.atlas, "rev-parse", "HEAD")
+        report = Path(self._tmp.name) / "conflict.md"
+
+        result = atlas_sync.rebase_patches(self.atlas, "launcher@0.2.52", report)
+
+        self.assertEqual((result.ok, result.failed_patch, result.base), (False, "patch: one", f"main@{sha[:7]}"))
+        self.assertIn(f"Atlas is based on `main@{sha[:7]}`", report.read_text())
+        self.assertIn("c4", report.read_text())
+        self.assertEqual(git(self.atlas, "rev-parse", "HEAD"), head)
 
 
 class UpstreamWorkflowTests(WorkflowFixture):
@@ -1265,6 +1346,36 @@ class ReleaseNotesTests(unittest.TestCase):
             notes,
         )
 
+    def test_a_release_on_upstream_main_names_its_commit_and_has_no_upstream_notes(self):
+        notes = atlas_sync.release_notes(
+            "0.4.0",
+            "main@9d34ec81cf",
+            [atlas_release("0.3.17", "0.2.107")],
+            [upstream_release("0.2.108"), upstream_release("0.2.107")],
+            "LGPL-3.0-or-later",
+            "nezbut/horizon-atlas",
+        )
+
+        self.assertTrue(
+            notes.startswith("Horizon Atlas 0.4.0 is Horizon's launcher from its `main` at commit `9d34ec8` with "),
+            notes,
+        )
+        self.assertEqual(section_versions(notes), [])
+        self.assertIn(
+            "## What changed in Horizon\n\nHorizon's `main` at commit `9d34ec8` is not a launcher release: Horizon "
+            "has published no notes for it.\n\n---\n",
+            notes,
+        )
+
+    def test_after_a_release_on_main_only_the_new_tags_notes(self):
+        title = atlas_sync.release_title("0.4.0", "main@9d34ec81cf")
+        atlas = [{"tag_name": "launcher@0.4.0", "name": title, "body": "", "draft": False}]
+        upstream = [upstream_release(f"0.2.{n}") for n in (108, 109, 110)]
+
+        notes = atlas_sync.release_notes("0.4.1", "launcher@0.2.110", atlas, upstream, None, "nezbut/horizon-atlas")
+
+        self.assertEqual(section_versions(notes), ["0.2.110"])
+
     def test_without_a_licence_id_the_line_points_to_the_file(self):
         notes = self.notes([], [], license_id=None)
 
@@ -1342,8 +1453,14 @@ class ReleaseNotesCliTests(unittest.TestCase):
                 self.assertEqual(code, 0)
                 self.assertIn("Licence: see [LICENSE](", out)
 
+    def test_release_notes_take_a_commit_of_upstream_main(self):
+        code, out = self.cli("release-notes", "0.4.0", "main@9d34ec81cf", str(self.atlas_json), str(self.upstream_json))
+
+        self.assertEqual(code, 0)
+        self.assertTrue(out.startswith("Horizon Atlas 0.4.0 is Horizon's launcher from its `main` at commit"), out)
+
     def test_a_version_or_tag_that_is_not_x_y_z_is_a_usage_error(self):
-        for version, tag in (("0.2", "launcher@0.2.69"), ("0.2.9", "nightly")):
+        for version, tag in (("0.2", "launcher@0.2.69"), ("0.2.9", "nightly"), ("0.4.0", "main@123"), ("0.4.0", "main@xyz1234")):
             with self.subTest(version=version, tag=tag):
                 code, out = self.cli("release-notes", version, tag, str(self.atlas_json), str(self.upstream_json))
                 self.assertEqual((code, out), (2, ""))

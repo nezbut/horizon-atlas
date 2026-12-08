@@ -9,11 +9,14 @@ commits on top of an upstream `launcher@X.Y.Z` tag, which `tools/atlas_sync.py` 
 `atlas-sync` workflow (four times a day) replay onto each newer upstream launcher tag.
 
 - The patch commits, by exact subject, in history order: `patch: choose-jar` (pick your own 26.3 client
-  jar), `patch: own-releases` (`backend::LAUNCHER_REPO`: the launcher updates from this repository, with an
-  Atom-feed fallback and a visible error when it cannot check), `patch: branding` (a sidebar link to this
+  jar), `patch: own-releases` (`launcher/src/atlas_release_source.rs`: the launcher updates itself from this
+  repository's releases, found through `atlas-release.json` and proven by their `SHA256SUMS` signed with
+  Atlas's key, never from Horizon's signed lists, which still give the game; a failed check is shown, never
+  "up to date"; "Update the launcher automatically", off by default), `patch: branding` (a sidebar link to this
   repository, the "Horizon Atlas" window title and the "Horizon Atlas Launcher" macOS app menu),
-  `patch: own-keys` (Atlas's public release key in `crates/horizon-release-sign/release-keys.txt`, beside
-  upstream's: signature checks stay on), `patch: offline` (`launcher/src/offline/`: offline names with skins and capes, the Profile tab, the
+  `patch: own-keys` (Atlas's public release key in `launcher/atlas-release-keys.txt`, which verifies only
+  Atlas's launcher updates; `crates/horizon-release-sign/release-keys.txt` stays exactly upstream's: signature
+  checks stay on), `patch: offline` (`launcher/src/offline/`: offline names with skins and capes, the Profile tab, the
   `offline` CLI, Atlas's own accounts file and keychain service), `patch: no-sign-in` (a dialog instead of
   a Microsoft sign-in, which needs a client ID Atlas doesn't have; the glass top bar hides its sign-in button), `patch: own-install` (installed beside
   the official launcher: on Windows as "Horizon Atlas Launcher" with its own folder and registry keys, on

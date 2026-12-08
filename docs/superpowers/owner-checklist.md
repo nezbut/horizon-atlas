@@ -42,8 +42,9 @@ openssl genpkey -algorithm ed25519 -outform DER -out ~/atlas-release-key.der
   openssl pkey -inform DER -in ~/atlas-release-key.der -pubout -outform DER | tail -c 32 | base64
   ```
 
-  and send the one line it prints. It goes into `crates/horizon-release-sign/release-keys.txt` under
-  upstream's key (the `patch: own-keys` commit). Why: launchers build the list of trusted keys in, and
+  and send the one line it prints. It goes into `launcher/atlas-release-keys.txt` (the `patch: own-keys`
+  commit; since Atlas 0.4.0 never into upstream's `crates/horizon-release-sign/release-keys.txt`, which only
+  verifies the game). Why: launchers build the list of trusted keys in, and
   refuse an update that none of them signed. **Until that line is in a released launcher, a release signed
   with your key is refused by every launcher, including Atlas's own self-update.** Add the key first,
   release second.
@@ -112,7 +113,7 @@ Run **atlas-release** from `main` with `version` = `0.1.0`, `upstream_tag` = `la
 `dry_run` **unticked**. (Or wait: once Horizon publishes a launcher tag newer than `launcher@0.2.54`, the
 scheduled sync does this for you.) A run from any branch other than `main` is always a dry run.
 
-Needs steps 2 and 3 done, and the public key from step 3 already in `release-keys.txt`.
+Needs steps 2 and 3 done, and the public key from step 3 already in `launcher/atlas-release-keys.txt`.
 
 Then check by hand, because no workflow can: download `horizon-launcher-setup.exe` from the release,
 install it, open the launcher **offline** (no Microsoft account), press **Choose jar…**, pick your

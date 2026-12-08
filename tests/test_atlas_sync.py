@@ -276,6 +276,29 @@ class MainBaseTests(SyncFixture):
         self.assertEqual(atlas_sync.current_base(self.atlas), "launcher@0.2.52")
         self.assertIsNone(atlas_sync.new_tag(self.atlas))
 
+    def test_a_newer_tag_that_does_not_hold_the_base_is_passed_over(self):
+        sha = self.atlas_on_upstream_main()
+        # A hotfix tag off 0.2.51, a branch that left main before the commit the stack sits on.
+        git(self.upstream, "switch", "-q", "-c", "hotfix", "launcher@0.2.51")
+        commit_file(self.upstream, "f.txt", "fix\n", "hotfix")
+        git(self.upstream, "tag", "launcher@0.2.52")
+        git(self.upstream, "switch", "-q", "main")
+        self.fetch("+refs/tags/launcher@*:refs/upstream/tags/launcher@*")
+
+        self.assertIsNone(atlas_sync.new_tag(self.atlas))
+        out, err = io.StringIO(), io.StringIO()
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            code = atlas_sync.main(["new-tag"], repo=self.atlas)
+        self.assertEqual((code, out.getvalue()), (0, ""))
+        self.assertIn("launcher@0.2.52 is passed over", err.getvalue())
+        self.assertIn(f"main@{sha[:7]}", err.getvalue())
+
+        # A newer tag on main, which holds that commit, is taken.
+        commit_file(self.upstream, "e.txt", "later\n", "c4")
+        git(self.upstream, "tag", "launcher@0.2.53")
+        self.fetch("+refs/tags/launcher@*:refs/upstream/tags/launcher@*")
+        self.assertEqual(atlas_sync.new_tag(self.atlas), "launcher@0.2.53")
+
     def test_a_conflict_from_main_names_the_patch_and_the_main_base(self):
         sha = self.atlas_on_upstream_main()
         (self.upstream / "a.txt").write_text("line upstream\n")

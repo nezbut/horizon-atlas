@@ -244,13 +244,15 @@ jobs:
           retry() { for i in 1 2 3 4; do "$@" && return 0; sleep $((i * 15)); done; return 1; }
           retry "$launcher" versions
           "$launcher" links --json
-          # The Intel Mac launcher can come out while the game's current release has no asset for it (#1161; the
-          # Nightly of 2026-11-18 had none): then there is nothing to install. `install latest` takes only a release
-          # the launcher does not count as a pre-release (the current Nightly, not the dated ones), so the check
-          # looks at the same ones. Only that entry skips, and only on a version list that parsed and had no build
-          # here (exit 3); a launcher or a script that fails still fails the step. The Windows ARM64 launcher always
-          # has one: it installs the x64 build where a release has no ARM64 one (backend.rs, GAME_FALLBACK).
-          if [[ "${{ matrix.name }}" == macos-x64 ]]; then
+          # A Mac launcher can come out while the game's current release has no asset for it (#1161; the Nightly of
+          # 2026-11-18 had none for Intel, and the Nightlies of Horizon's signed lists in December 2026 have none for
+          # either Mac): then there is nothing to install. `install latest` takes only a release the launcher does not
+          # count as a pre-release (the current Nightly, not the dated ones), so the check looks at the same ones.
+          # Only the two Mac entries skip, and only on a version list that parsed and had no build here (exit 3); a
+          # launcher or a script that fails still fails the step. Linux and Windows always need a build to install.
+          # The Windows ARM64 launcher always has one: it installs the x64 build where a release has no ARM64 one
+          # (backend.rs, GAME_FALLBACK).
+          if [[ "${{ matrix.mac }}" == true ]]; then
             versions=$(retry "$launcher" --json versions)
             no_build='import json, sys; sys.exit(3 if not any(r["available_here"] and not r["prerelease"] for r in json.load(sys.stdin)) else 0)'
             status=0

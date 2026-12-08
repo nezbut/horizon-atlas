@@ -136,7 +136,7 @@ Atlas 0.1.x also took the official launcher's place; to move it to its own:
 
 ## For developers: how Atlas stays in sync
 
-Atlas is a short list of small commits (patches: `choose-jar`, `own-releases`, `own-keys`, `branding`, `offline`, `no-sign-in`, `own-install`) on top of one of Horizon's `launcher@X.Y.Z` tags.
+Atlas is a short list of small commits (patches: `choose-jar`, `own-releases`, `own-keys`, `branding`, `offline`, `no-sign-in`, `own-install`) on top of Horizon's launcher: a `launcher@X.Y.Z` tag, or a commit of Horizon's `main` when a change Atlas needs has no tag yet.
 Four times a day a workflow checks for a newer Horizon launcher tag, replays the patches onto it, tests, and publishes a release. If a patch no longer applies, nothing is published and an issue names the patch.
 Atlas's versions are its own (`0.x`); each release title says which Horizon launcher it is based on.
 

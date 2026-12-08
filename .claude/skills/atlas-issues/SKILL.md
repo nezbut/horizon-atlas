@@ -7,7 +7,7 @@ description: >-
 # Atlas issues
 
 Horizon Atlas keeps its changes to the Horizon launcher as a stack of small commits ("patches") on top of an
-upstream release tag. A scheduled workflow (four times a day) replays that stack onto each new upstream tag. When that cannot be done
+upstream release tag (or a commit of upstream's main that no tag names, written `main@<sha>`, as Atlas 0.4.0 is). A scheduled workflow (four times a day) replays that stack onto each new upstream tag. When that cannot be done
 automatically it opens a GitHub issue. This skill is how to deal with such an issue, or with any other red run,
 in a session that knows nothing about the project.
 
@@ -27,9 +27,10 @@ the result afterwards; commits inside your own scratch clone are your workspace 
    the log text.
 2. **Get oriented** (read `references/project-map.md` once if you do not know the project). The repository has a
    `Taskfile.yml` (go-task): `task --list` shows its commands, and they never commit or push. Run
-   `task upstream:fetch` (upstream's launcher tags and `main`), `git fetch --tags origin` (Atlas's release tags
-   too: a plain fetch skips a tag whose commit the clone already has), then `task status` (the current base, the
-   newest upstream tag newer than it, Atlas's next version, `git status -sb`). If the next version is not the
+   `task upstream:fetch` (upstream's launcher tags and `main`; from `UPSTREAM_GIT_URL` when that is set, e.g. to
+   GitLab while GitHub hides upstream, playbook section 1), `git fetch --tags origin` (Atlas's release tags
+   too: a plain fetch skips a tag whose commit the clone already has), then `task status` (the current base, a tag or
+   `main@<sha>`, the newest upstream tag newer than it, Atlas's next version, `git status -sb`). If the next version is not the
    newest release on GitHub plus one, the clone holds upstream's old `launcher@*` tags in `refs/tags` (from
    cloning upstream once); they hide Atlas's own tags of the same name, so the release's version comes from
    GitHub's releases page instead (playbook section 9 says how to clean such a clone). If the owner's `main`
@@ -66,8 +67,10 @@ the result afterwards; commits inside your own scratch clone are your workspace 
 - Atlas never downloads Minecraft's client or server jar, libraries or assets from Mojang for a player without an
   account that owns the game, in the launcher or in a side tool. Downloading stays gated on an owner exactly as in
   upstream. If a conflict resolution would drop that gate, stop and tell the owner.
-- Signature checks stay on. `crates/horizon-release-sign/release-keys.txt` keeps both keys: upstream's (game
-  builds are verified with the same list) and Atlas's. Do not remove, replace or "fix" either, and never ask for
+- Signature checks stay on. `crates/horizon-release-sign/release-keys.txt` stays exactly upstream's: it (with
+  upstream's signed lists) verifies the game's builds. Never add Atlas's key to it and never remove an upstream key.
+  Atlas's key lives only in `launcher/atlas-release-keys.txt` and verifies only Atlas's launcher updates
+  (`launcher/src/atlas_release_source.rs`). Do not remove, replace or "fix" either file's keys, and never ask for
   or print a private key.
 - `SYNC_TOKEN` is read only by the `publish` job of `atlas-sync.yml`, which runs no code from the repository. Do not
   add it to any other job, step or environment: the other jobs run upstream's code and third-party crates.

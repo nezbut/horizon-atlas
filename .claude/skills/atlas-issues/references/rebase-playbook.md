@@ -20,10 +20,23 @@ failing patch (`FAILED_PATCH=<subject>`, exit 1). Call that path `C`. The confli
 (upstream workflow files; `.github/actionlint.yaml`; `launcher/lang/*.json` where a patch only adds keys) are
 resolved here too.
 
+Where upstream comes from: `task upstream:fetch` (and so `rehearse`) fetches from the environment's
+`UPSTREAM_GIT_URL` when it is set, else from GitHub (`https://github.com/horizon-rust/horizon.git`); the sync
+workflow does the same with the repository variable of that name. While GitHub hides horizon-rust/horizon, set both
+to GitLab's copy:
+```
+export UPSTREAM_GIT_URL=https://gitlab.com/horizon-rust/horizon.git                  # this shell, before the tasks
+gh variable set UPSTREAM_GIT_URL --body https://gitlab.com/horizon-rust/horizon.git  # the repository's (owner only)
+```
+To switch back to GitHub once it is visible again: `unset UPSTREAM_GIT_URL` here and `gh variable delete
+UPSTREAM_GIT_URL` on the repository (and likewise `UPSTREAM_RELEASES_URL`, where atlas-release reads Horizon's
+release notes). Both copies carry the same commits and tags, so nothing else changes. A clone whose `upstream`
+remote names the other host is fine: the task fetches from the URL itself.
+
 `rehearse` starts from REPO's committed `main`. If REPO's `main` differs from GitHub's (step 2 of the workflow),
 the issue was produced from GitHub's `main`: bring REPO up to date first (section 9), or clone GitHub directly:
 ```
-git clone -q --no-hardlinks https://github.com/nezbut/horizon-atlas.git $C && git -C $C remote add upstream https://github.com/horizon-rust/horizon.git
+git clone -q --no-hardlinks https://github.com/nezbut/horizon-atlas.git $C && git -C $C remote add upstream "${UPSTREAM_GIT_URL:-https://github.com/horizon-rust/horizon.git}"
 git -C $C fetch -q --no-tags upstream '+refs/tags/launcher@*:refs/upstream/tags/launcher@*' '+refs/heads/main:refs/remotes/upstream/main'
 ```
 
@@ -35,19 +48,20 @@ throwaway commit identity (`atlas-rehearsal`); this replay becomes `main`, so fi
 ```
 git -C $C config user.name "$(git -C REPO config user.name)"; git -C $C config user.email "$(git -C REPO config user.email)"
 git -C $C switch -q -c sync-<tag>
-git -C $C -c merge.conflictStyle=diff3 rebase --onto refs/upstream/tags/launcher@<new> refs/upstream/tags/launcher@<old base>
+git -C $C -c merge.conflictStyle=diff3 rebase --onto refs/upstream/tags/launcher@<new> $(git -C $C merge-base HEAD refs/upstream/tags/launcher@<new>)
 uv run REPO/tools/atlas_sync.py --repo $C resolve           # at every stop: resolves what the sync resolves by itself
 git -C $C diff --name-only --diff-filter=U                   # what is left for you in the commit it stopped at
 ```
-`<old base>` is what `task status` printed as the base. For the early-warning issue the new base is
-`refs/remotes/upstream/main`.
+The old base is the exact upstream commit the stack sits on, `git merge-base HEAD <new>`, as the sync tool takes
+it: the old tag for a stack on a tag, the commit of `main@<sha>` (what `task status` printed as the base) for a
+stack on upstream's main. For the early-warning issue the new base is `refs/remotes/upstream/main`.
 
 ## 3. Resolve a conflict
 - Markers: `grep -n '^<<<<<<<\|^=======\|^>>>>>>>' <file>`. During a rebase the part after `<<<<<<< HEAD` is
   **upstream's new code** (plus Atlas commits already replayed); the part before `>>>>>>> <sha> (<patch>)` is the
   Atlas patch being replayed.
-- Keep upstream's new code and re-apply only Atlas's seam to it (`LAUNCHER_REPO`, one added condition, one call
-  into Atlas's own module such as `crate::offline::session()`, one added key). Read the whole block first (Read
+- Keep upstream's new code and re-apply only Atlas's seam to it (one added condition, one call into Atlas's own
+  module such as `crate::offline::session()` or `crate::atlas_release_source::launcher_pinned`, one added key). Read the whole block first (Read
   with offset and limit), then replace it with Edit: old string = the exact block including the three marker
   lines, new string = the resolution. If upstream renamed or restructured a function, adapt Atlas's seam to the
   new shape instead of restoring the old shape.
@@ -66,13 +80,14 @@ git -C $C diff --name-only --diff-filter=U                   # what is left for 
 ```
 task -d $C check                                                                     # fmt, clippy -D warnings, launcher tests + owner_gate, sync tool tests, actionlint
 git -C $C grep -n -E '^(<<<<<<<|>>>>>>>) ' -- . ':!docs'                              # nothing
-uv run REPO/tools/atlas_sync.py --repo $C base                                         # prints launcher@<new>
+uv run REPO/tools/atlas_sync.py --repo $C base                                         # prints launcher@<new> (or main@<sha7>)
 git -C $C log --format='%s' refs/upstream/tags/launcher@<new>..HEAD | grep -c '^patch: '   # 7
 ls $C/.github/workflows                                                                # only atlas-ci.yml, atlas-release.yml, atlas-sync.yml
 cargo test --manifest-path $C/Cargo.toml -p horizon-release-sign
 ```
 Also check `git -C $C diff refs/upstream/tags/launcher@<new>..HEAD --stat -- crates/horizon-release-sign` shows
-only the `own-keys` patch and that `release-keys.txt` still lists both keys.
+nothing (that crate, `release-keys.txt` included, stays exactly upstream's) and that
+`launcher/atlas-release-keys.txt` holds Atlas's key alone (the `own-keys` test checks both).
 
 ## 5. Show the user what changed
 For each conflicting patch show the resolved hunks (`git -C $C show <rebased commit> -- <files>`) next to what
@@ -105,13 +120,16 @@ Then locally: `git branch -f main sync-<tag>`, `git switch main`, `git branch -d
   build, and the installer's end-to-end script `tools/atlas_installer_e2e.ps1`).
 - The scheduled sync will not release this base, because it no longer sees a newer tag. Release by hand: Actions ->
   `atlas-release` -> Run workflow with `version` = the next version `task status` prints, `upstream_tag` = the
-  tag, `dry_run` unticked (do a dry run first if anything in the workflow changed).
+  base `task status` prints (a tag, or `main@<sha>`), `dry_run` unticked (do a dry run first if anything in the
+  workflow changed).
 - Close the issue by hand.
 - After a release you may verify it independently: download the assets of the release (the API lists them:
   `https://api.github.com/repos/nezbut/horizon-atlas/releases/tags/launcher%40<version>`) into a NEW empty
   scratch directory, then run from the repository (never from inside the download directory)
-  `cargo run --manifest-path REPO/Cargo.toml --locked --quiet -p horizon-release-sign -- verify --tag launcher@<version> <dir>`
-  (exit 0 = signature valid and every file matches `SHA256SUMS`), and `( cd <dir> && sha256sum -c SHA256SUMS )`.
+  `cargo run --manifest-path REPO/Cargo.toml --locked --quiet -p horizon-release-sign -- verify --key "$(grep -v '^#' REPO/launcher/atlas-release-keys.txt)" --tag launcher@<version> <dir>`
+  (exit 0 = signed with Atlas's key and every file matches `SHA256SUMS`; without `--key` the tool checks with
+  upstream's keys, which never sign an Atlas release), `( cd <dir> && sha256sum -c SHA256SUMS )`, and that
+  `atlas-release.json` reads `{"tag": "launcher@<version>"}`.
 
 ## 9. Bring the owner's clone up to date after a sync
 Every successful sync (and every push from step 7) replaces `main` on GitHub with the same Atlas commits replayed

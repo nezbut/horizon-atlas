@@ -372,7 +372,7 @@ def current_base(repo: Path) -> str | None:
     return latest_launcher_tag(at) or f"main@{commit[:7]}"
 
 
-def new_tag(repo: Path) -> str | None:
+def _newer_tag(repo: Path) -> str | None:
     """The newest upstream launcher tag, when it is newer than every upstream tag the stack already holds."""
     newest = latest_launcher_tag(_upstream_tag_names(repo))
     if newest is None:
@@ -381,6 +381,24 @@ def new_tag(repo: Path) -> str | None:
     if held is not None and parse_launcher_tag(newest) <= parse_launcher_tag(held):
         return None
     return newest
+
+
+def _holds_base(repo: Path, tag: str) -> bool:
+    """Whether `tag` holds the upstream commit the stack sits on (true when there is none)."""
+    base = base_commit(repo)
+    if base is None:
+        return True
+    ancestor = _git(repo, "merge-base", "--is-ancestor", base, f"{UPSTREAM_REFS}/{tag}^{{commit}}", check=False)
+    return ancestor.returncode == 0
+
+
+def new_tag(repo: Path) -> str | None:
+    """The newest upstream launcher tag, when it is newer than every upstream tag the stack already holds and holds
+    the commit the stack sits on. A tag cut from a branch that left upstream's main before that commit (a hotfix of
+    an older release) is passed over: rebasing onto it would move the stack backwards and replay upstream's commits
+    as if they were Atlas's."""
+    tag = _newer_tag(repo)
+    return tag if tag is not None and _holds_base(repo, tag) else None
 
 
 def _is_upstream_workflow(path: str) -> bool:
@@ -819,6 +837,11 @@ def main(argv: list[str], repo: Path | None = None) -> int:
         tag = new_tag(repo)
         if tag is not None:
             print(tag)
+        elif (passed := _newer_tag(repo)) is not None:
+            print(
+                f"{passed} is passed over: it does not hold the upstream commit Atlas sits on ({current_base(repo)})",
+                file=sys.stderr,
+            )
         return 0
     if command == "base" and not args:
         base = current_base(repo)

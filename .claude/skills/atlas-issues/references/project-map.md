@@ -108,8 +108,11 @@ and opens an issue that names the cause.
   script metadata asks for Python 3.11+ and no dependencies, and only `uv run <script>` reads it, so not
   `python3 tools/atlas_sync.py` (Ubuntu 22.04's python3 is 3.10). Tests: `tests/test_atlas_sync.py`, run with
   `task test:sync` (`uv run --python '>=3.11' python -m unittest discover -s tests -p 'test_atlas*.py'`).
-  Commands: `new-tag` (newest upstream `launcher@N.N.N` newer than every upstream tag HEAD already holds, else
-  prints nothing), `base` (the upstream commit the stack sits on, the newest commit of HEAD's history that an
+  Commands: `new-tag` (newest upstream `launcher@N.N.N` newer than every upstream tag HEAD already holds, and only
+  when that tag holds the upstream commit the stack sits on (`git merge-base --is-ancestor <base> <tag>`); else
+  prints nothing. A tag cut from a branch that left upstream's main before that commit, such as a hotfix of an older
+  release, is passed over with a line on stderr: rebasing onto it would move the stack backwards and replay
+  upstream's commits as Atlas's), `base` (the upstream commit the stack sits on, the newest commit of HEAD's history that an
   upstream tag or `refs/remotes/upstream/main` also holds: named by the newest upstream tag at exactly that commit,
   else `main@<sha7>`), `next-version` (Atlas's next version: the highest
   own `launcher@*` tag, patch +1, first `0.1.0`), `rebase TAG` (`git rebase --onto TAG $(git merge-base HEAD TAG)`:

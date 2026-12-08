@@ -38,7 +38,9 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  UPSTREAM_URL: https://github.com/horizon-rust/horizon.git
+  # Where `build` and `main-check` fetch upstream from: GitHub, unless the repository variable UPSTREAM_GIT_URL names
+  # another copy (GitLab's, https://gitlab.com/horizon-rust/horizon.git, while GitHub hides horizon-rust/horizon).
+  UPSTREAM_URL: ${{ vars.UPSTREAM_GIT_URL || 'https://github.com/horizon-rust/horizon.git' }}
   HORIZON_TELEMETRY_URL: "off"
 
 jobs:
@@ -70,22 +72,30 @@ jobs:
           git config user.name "atlas-sync"
           git config user.email "atlas-sync@users.noreply.github.com"
           git remote add upstream "$UPSTREAM_URL"
-          git fetch --no-tags upstream '+refs/tags/launcher@*:refs/upstream/tags/launcher@*'
+          # Its main too: a stack on a commit of main that no tag names is based on main@<sha> (atlas_sync.py base).
+          git fetch --no-tags upstream '+refs/tags/launcher@*:refs/upstream/tags/launcher@*' \
+            '+refs/heads/main:refs/remotes/upstream/main'
       - name: A new upstream launcher tag?
         id: find
         run: |
           set -euo pipefail
           tag=$(uv run tools/atlas_sync.py new-tag)
-          # The version, the main this run started from and the tag it is based on, taken before the rebase.
+          # The version, the main this run started from and the base it sits on (a tag, or main@<sha>, and the exact
+          # upstream commit the rebase replays from), taken before the rebase.
           version=$(uv run tools/atlas_sync.py next-version)
           expected=$(git rev-parse HEAD)
           base=
-          if [[ -n "$tag" ]]; then base=$(uv run tools/atlas_sync.py base); fi
+          base_commit=
+          if [[ -n "$tag" ]]; then
+            base=$(uv run tools/atlas_sync.py base)
+            base_commit=$(git merge-base HEAD "refs/upstream/tags/$tag")
+          fi
           {
             echo "tag=$tag"
             echo "version=$version"
             echo "expected=$expected"
             echo "base=$base"
+            echo "base_commit=$base_commit"
           } >> "$GITHUB_OUTPUT"
           echo "### New upstream launcher tag: ${tag:-none}" >> "$GITHUB_STEP_SUMMARY"
       - name: Atlas's patches onto the new tag
@@ -148,10 +158,11 @@ jobs:
         env:
           TAG: ${{ steps.find.outputs.tag }}
           BASE: ${{ steps.find.outputs.base }}
+          BASE_COMMIT: ${{ steps.find.outputs.base_commit }}
         run: |
           # Not a failure: atlas-release.yml is a copy of upstream's launcher.yml, so a change there needs a human.
           paths=(.github/workflows/launcher.yml packaging tools/ci/sign_release.sh)
-          if git diff --quiet "refs/upstream/tags/$BASE" "refs/upstream/tags/$TAG" -- "${paths[@]}"; then
+          if git diff --quiet "$BASE_COMMIT" "refs/upstream/tags/$TAG" -- "${paths[@]}"; then
             echo "The launcher's build is unchanged between $BASE and $TAG"
             exit 0
           fi
@@ -165,7 +176,7 @@ jobs:
             echo "Run: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
             echo
             echo '```'
-            git diff --stat "refs/upstream/tags/$BASE" "refs/upstream/tags/$TAG" -- "${paths[@]}"
+            git diff --stat "$BASE_COMMIT" "refs/upstream/tags/$TAG" -- "${paths[@]}"
             echo '```'
           } > report/notice-body.md
           echo "notice=true" >> "$GITHUB_OUTPUT"

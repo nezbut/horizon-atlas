@@ -7,10 +7,13 @@ name: atlas-release
 #   gh workflow run atlas-release.yml -f version=0.1.0 -f upstream_tag=launcher@0.2.50                  # dry run: builds everything, publishes nothing
 #   gh workflow run atlas-release.yml -f version=0.1.0 -f upstream_tag=launcher@0.2.50 -f dry_run=false
 # The version is Atlas's own (tools/atlas_sync.py next-version) and `upstream_tag` the Horizon launcher tag it is based
-# on. That tag goes into the release title and the release notes (tools/atlas_sync.py release-notes), which copy
-# Horizon's own notes of every launcher release after the previous Atlas release's base, up to that tag. The version
-# and the tag are given to the build (HORIZON_LAUNCHER_VERSION, HORIZON_LAUNCHER_TAG): no bump commits. A run off main
-# is always a dry run.
+# on, or `main@<sha>` for a commit of Horizon's main that no tag names (tools/atlas_sync.py base). That goes into the
+# release title and the release notes (tools/atlas_sync.py release-notes), which copy Horizon's own notes of every
+# launcher release after the previous Atlas release's base, up to that tag (none for main@<sha>). The version and the
+# tag are given to the build (HORIZON_LAUNCHER_VERSION, HORIZON_LAUNCHER_TAG): no bump commits. A run off main is
+# always a dry run.
+# Launchers find the newest release through its atlas-release.json ({"tag": "launcher@X.Y.Z"}, published beside the
+# signed files, not in SHA256SUMS) and check SHA256SUMS.sig with Atlas's key alone (launcher/atlas-release-keys.txt).
 # Linux ships two archives of one binary: the .tar.gz the launcher updates itself from, and an
 # AppImage (packaging/linux/appimage.sh) for players without a distribution package, which replaces
 # itself instead (launcher/src/backend.rs).
@@ -32,7 +35,7 @@ on:
         type: string
         required: true
       upstream_tag:
-        description: The Horizon launcher tag this release is based on, launcher@X.Y.Z
+        description: The Horizon launcher tag this release is based on, launcher@X.Y.Z, or main@<sha> for a commit of Horizon's main
         type: string
         required: true
       dry_run:
@@ -70,7 +73,7 @@ jobs:
         run: |
           set -euo pipefail
           [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::version must be X.Y.Z, got '$VERSION'"; exit 1; }
-          [[ "$UPSTREAM_TAG" =~ ^launcher@[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::upstream_tag must be launcher@X.Y.Z, got '$UPSTREAM_TAG'"; exit 1; }
+          [[ "$UPSTREAM_TAG" =~ ^(launcher@[0-9]+\.[0-9]+\.[0-9]+|main@[0-9a-f]{7,40})$ ]] || { echo "::error::upstream_tag must be launcher@X.Y.Z or main@<sha>, got '$UPSTREAM_TAG'"; exit 1; }
           # Off main every run is a dry run.
           if [[ "$DRY_RUN" == true || "$GITHUB_REF" != refs/heads/main ]]; then dry_run=true; else dry_run=false; fi
           {
@@ -480,6 +483,9 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           VERSION: ${{ needs.meta.outputs.version }}
           UPSTREAM_TAG: ${{ needs.meta.outputs.upstream_tag }}
+          # Horizon's release list in GitHub's JSON shape: GitHub's API unless the repository variable
+          # UPSTREAM_RELEASES_URL names another copy (https://dl.playhorizon.dev/releases.json has the same shape).
+          UPSTREAM_RELEASES_URL: ${{ vars.UPSTREAM_RELEASES_URL || 'https://api.github.com/repos/horizon-rust/horizon/releases?per_page=100' }}
         run: |
           mkdir notes
           # The previous Atlas release (its title names its base) and Horizon's own notes, only the fields the notes
@@ -488,11 +494,17 @@ jobs:
           fields='[.[] | {tag_name, name, body, draft, prerelease}]'
           gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" --jq "$fields" > notes/atlas-releases.json \
             || { echo "::warning::could not list this repository's releases"; echo '[]' > notes/atlas-releases.json; }
-          gh api "repos/horizon-rust/horizon/releases?per_page=100" --jq "$fields" > notes/upstream-releases.json \
+          { curl -fsSL "$UPSTREAM_RELEASES_URL" -o notes/upstream-list.json \
+            && jq "$fields" notes/upstream-list.json > notes/upstream-releases.json; } \
             || { echo "::warning::could not list Horizon's releases"; echo '[]' > notes/upstream-releases.json; }
+          rm -f notes/upstream-list.json
           if ! uv run tools/atlas_sync.py title "$VERSION" "$UPSTREAM_TAG" > notes/title.txt; then
             echo "::warning::atlas_sync.py title failed: the release gets a fallback title"
-            echo "Horizon Atlas $VERSION · based on Horizon launcher ${UPSTREAM_TAG#launcher@}" > notes/title.txt
+            case "$UPSTREAM_TAG" in
+              main@*) based="main ${UPSTREAM_TAG:5:7}" ;;
+              *) based="launcher ${UPSTREAM_TAG#launcher@}" ;;
+            esac
+            echo "Horizon Atlas $VERSION · based on Horizon $based" > notes/title.txt
           fi
           if ! uv run tools/atlas_sync.py release-notes "$VERSION" "$UPSTREAM_TAG" \
             notes/atlas-releases.json notes/upstream-releases.json > notes/body.md; then
@@ -508,15 +520,21 @@ jobs:
         env:
           TAG: ${{ needs.meta.outputs.tag }}
           EPHEMERAL: ${{ needs.meta.outputs.dry_run == 'true' && 'yes' || '' }}
-        # Upstream's launcher.yml passes --repository "$GITHUB_REPOSITORY". Here that would be nezbut/horizon-atlas,
-        # which horizon-release-sign trusts no key for (it fails closed), while the launcher checks its own updates
-        # with trusted_keys_for(backend::REPO), horizon-rust/horizon's scope: release-keys.txt, Atlas's key included.
+        # Upstream's launcher.yml passes --repository "$GITHUB_REPOSITORY", which horizon-release-sign trusts no key
+        # for here. Atlas's launchers check their own updates with Atlas's key alone (launcher/atlas-release-keys.txt,
+        # atlas_release_source.rs), never with upstream's release-keys.txt: so does this check. A dry run signs with a
+        # throwaway key, checked here instead.
         run: |
-          key=(); [[ -n "$EPHEMERAL" ]] && key=(--key "$(cat dist/ephemeral.pub)")
-          cargo run --locked --quiet -p horizon-release-sign -- verify --repository horizon-rust/horizon --tag "$TAG" --publishing "${key[@]}" dist
+          if [[ -n "$EPHEMERAL" ]]; then
+            key=$(cat dist/ephemeral.pub)
+          else
+            key=$(grep -v -e '^#' -e '^[[:space:]]*$' launcher/atlas-release-keys.txt || true)
+            [[ -n "$key" ]] || { echo "::error::launcher/atlas-release-keys.txt holds no key: launchers would refuse this release"; exit 1; }
+          fi
+          cargo run --locked --quiet -p horizon-release-sign -- verify --key "$key" --tag "$TAG" --publishing dist
       - name: The Windows ARM64 launcher, if it built
         # Its build may fail without holding the release (continue-on-error): the release then has no ARM64
-        # files, and ARM64 launchers stay on their version until one has (backend::launcher_update_from).
+        # files, and ARM64 launchers stay on their version until one has (atlas_release_source.rs, update_in).
         run: |
           for file in horizon-launcher-windows-arm64.zip horizon-launcher-setup-arm64.exe; do
             [[ -f "dist/$file" ]] || echo "::warning::$file is missing: this release goes out without it"
@@ -565,5 +583,10 @@ jobs:
           HEAD_SHA: ${{ needs.meta.outputs.head }}
         run: |
           signature=(); [[ -f dist/SHA256SUMS.sig ]] && signature=(dist/SHA256SUMS.sig)
+          # How launchers find the newest release (releases/latest/download/atlas-release.json). Made here, after the
+          # checks: it is not one of the signed files, and the signature binds the files to their tag, so a pointer
+          # that names another release can't pass that release off as this one.
+          printf '{"tag": "%s"}\n' "$TAG" > dist/atlas-release.json
           gh release create "$TAG" --target "$HEAD_SHA" --title "$(cat notes/title.txt)" \
-            --notes-file notes/body.md --latest=true dist/horizon-launcher-* dist/SHA256SUMS "${signature[@]}"
+            --notes-file notes/body.md --latest=true dist/horizon-launcher-* dist/SHA256SUMS "${signature[@]}" \
+            dist/atlas-release.json

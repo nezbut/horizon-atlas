@@ -6,6 +6,8 @@ version: '3'
 
 vars:
   MANIFEST: launcher/Cargo.toml
+  # Where upstream is fetched from unless the environment's UPSTREAM_GIT_URL names another copy (GitLab's,
+  # https://gitlab.com/horizon-rust/horizon.git, while GitHub hides horizon-rust/horizon).
   UPSTREAM_URL: https://github.com/horizon-rust/horizon.git
 
 tasks:
@@ -129,10 +131,13 @@ tasks:
           COPY_REAL: 'yes'
 
   upstream:fetch:
-    desc: Fetch upstream's launcher tags into refs/upstream/tags/ and its main into refs/remotes/upstream/main
+    desc: Fetch upstream's launcher tags into refs/upstream/tags/ and its main into refs/remotes/upstream/main (from UPSTREAM_GIT_URL if set, else GitHub)
     cmds:
-      - git remote get-url upstream >/dev/null 2>&1 || git remote add upstream {{.UPSTREAM_URL}}
-      - git fetch --no-tags upstream '+refs/tags/launcher@*:refs/upstream/tags/launcher@*' '+refs/heads/main:refs/remotes/upstream/main'
+      # The URL itself, not the `upstream` remote, so UPSTREAM_GIT_URL also counts in a clone whose remote names GitHub.
+      - |
+        url="${UPSTREAM_GIT_URL:-{{.UPSTREAM_URL}}}"
+        git remote get-url upstream >/dev/null 2>&1 || git remote add upstream "$url"
+        git fetch --no-tags "$url" '+refs/tags/launcher@*:refs/upstream/tags/launcher@*' '+refs/heads/main:refs/remotes/upstream/main'
 
   status:
     desc: Show Atlas's upstream base, a newer upstream launcher tag if any, the next Atlas version and git status

@@ -55,6 +55,9 @@ git -C $C diff --name-only --diff-filter=U                   # what is left for 
 The old base is the exact upstream commit the stack sits on, `git merge-base HEAD <new>`, as the sync tool takes
 it: the old tag for a stack on a tag, the commit of `main@<sha>` (what `task status` printed as the base) for a
 stack on upstream's main. For the early-warning issue the new base is `refs/remotes/upstream/main`.
+Only rebase onto a tag that holds that commit (`git -C $C merge-base --is-ancestor <base commit> <tag>` succeeds):
+`new-tag` passes over a newer-numbered tag that doesn't (a hotfix cut from a branch that left upstream's main
+before the base), because rebasing onto it would move the stack backwards and replay upstream's commits as Atlas's.
 
 ## 3. Resolve a conflict
 - Markers: `grep -n '^<<<<<<<\|^=======\|^>>>>>>>' <file>`. During a rebase the part after `<<<<<<< HEAD` is

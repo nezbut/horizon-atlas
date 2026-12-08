@@ -523,15 +523,18 @@ jobs:
         # Upstream's launcher.yml passes --repository "$GITHUB_REPOSITORY", which horizon-release-sign trusts no key
         # for here. Atlas's launchers check their own updates with Atlas's key alone (launcher/atlas-release-keys.txt,
         # atlas_release_source.rs), never with upstream's release-keys.txt: so does this check. A dry run signs with a
-        # throwaway key, checked here instead.
+        # throwaway key, checked here instead. Each key of the file is its own --key (a key rotation lists two).
         run: |
+          keys=()
           if [[ -n "$EPHEMERAL" ]]; then
-            key=$(cat dist/ephemeral.pub)
+            keys=(--key "$(cat dist/ephemeral.pub)")
           else
-            key=$(grep -v -e '^#' -e '^[[:space:]]*$' launcher/atlas-release-keys.txt || true)
-            [[ -n "$key" ]] || { echo "::error::launcher/atlas-release-keys.txt holds no key: launchers would refuse this release"; exit 1; }
+            while IFS= read -r key; do
+              keys+=(--key "$key")
+            done < <(grep -v -e '^[[:space:]]*#' -e '^[[:space:]]*$' launcher/atlas-release-keys.txt)
+            [[ ${#keys[@]} -gt 0 ]] || { echo "::error::launcher/atlas-release-keys.txt holds no key: launchers would refuse this release"; exit 1; }
           fi
-          cargo run --locked --quiet -p horizon-release-sign -- verify --key "$key" --tag "$TAG" --publishing dist
+          cargo run --locked --quiet -p horizon-release-sign -- verify "${keys[@]}" --tag "$TAG" --publishing dist
       - name: The Windows ARM64 launcher, if it built
         # Its build may fail without holding the release (continue-on-error): the release then has no ARM64
         # files, and ARM64 launchers stay on their version until one has (atlas_release_source.rs, update_in).

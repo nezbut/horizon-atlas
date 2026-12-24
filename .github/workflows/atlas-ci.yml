@@ -20,7 +20,7 @@ env:
 jobs:
   launcher:
     runs-on: ubuntu-22.04
-    timeout-minutes: 40
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v7
         with:

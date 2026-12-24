@@ -41,7 +41,7 @@ jobs:
       - name: Linux libraries GPUI links to
         run: |
           sudo apt-get update
-          sudo apt-get install -y libxkbcommon-x11-dev libwayland-dev libx11-xcb-dev libfontconfig-dev libvulkan-dev libasound2-dev
+          sudo apt-get install -y libxkbcommon-x11-dev libwayland-dev libx11-xcb-dev libfontconfig-dev libvulkan-dev libasound2-dev libudev-dev
       - run: cargo fmt --manifest-path launcher/Cargo.toml --check
       - run: cargo test --manifest-path launcher/Cargo.toml --release --lib --bins --test owner_gate
 

@@ -117,7 +117,7 @@ Needs steps 2 and 3 done, and the public key from step 3 already in `launcher/at
 
 Then check by hand, because no workflow can: download `horizon-launcher-setup.exe` from the release,
 install it, open the launcher **offline** (no Microsoft account), press **Choose jar…**, pick your
-`26.3.jar`, and look for the **Horizon Atlas** link in the sidebar.
+Minecraft client jar, and look for the **Horizon Atlas** link in the sidebar.
 
 ## 8. When something breaks
 

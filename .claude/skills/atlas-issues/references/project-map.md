@@ -2,13 +2,13 @@
 
 ## What Atlas is
 `nezbut/horizon-atlas` is an unofficial fork of the **launcher** of Horizon (`horizon-rust/horizon`, Minecraft
-Java 26.3 rewritten in Rust). It changes the launcher (`launcher/`) only; the game is Horizon's, unmodified, and
+Java rewritten in Rust; its version is `minecraft.version` in `research-lock.json`). It changes the launcher (`launcher/`) only; the game is Horizon's, unmodified, and
 the launcher installs it exactly as upstream's does: from Horizon's signed lists (`releases.json` and friends,
 fetched from `horizon_addresses::DIST_BASES`, `https://dl.playhorizon.dev/{tag}/{file}`, or `HORIZON_DIST`, verified
 through upstream's root key and roles, `launcher/src/dist.rs`; upstream's docs/security.md, "Signed lists"). Atlas
 plays offline without a Microsoft account
 (several offline names, each with its own skin and cape, on a "Profile" tab), lets the player pick their own
-`26.3.jar`, installs beside the official launcher instead of over it, and updates itself from this repository's
+client jar, installs beside the official launcher instead of over it, and updates itself from this repository's
 releases, signed with Atlas's own key. Microsoft sign-in is not offered (Atlas has no Azure client ID of its own;
 Horizon's may not be used): its buttons open a dialog that says so.
 
@@ -20,11 +20,12 @@ of upstream's main that no tag names, as Atlas 0.4.0 does) plus a linear stack o
   `blocks_*.rs`, `glass_*.rs`, `frame.rs`, `startup.rs`); `main.rs` keeps the `Page` enum, the `Launcher` struct
   and the macOS menus. The seams below name the file each now lives in.
   - `patch: choose-jar`: `sources::from_jar`, `Settings::minecraft_jar` (in `backend/settings.rs` since
-    upstream's 0.2.105; its test stays in `backend.rs`'s tests), `backend::preparer` and
-    `backend::minecraft_dir`, `launcher_play.rs` (`prepare` takes the jar first; `choose_jar`, `clear_jar`), the
+    upstream's 0.2.105; its test stays in `backend.rs`'s tests), `backend::preparer` (a picked jar goes to
+    `from_jar`, anything else to upstream's `prepare_store::prepare_minecraft_dir`) and
+    `backend::minecraft_dir`, `launcher_play.rs` (`prepare_version` takes the jar first; `choose_jar`, `clear_jar`), the
     "Minecraft jar" row of the blocky Settings (`blocks_play.rs`), the glass folder menu's "Choose jar..."
     (`glass_home.rs`), CLI `settings minecraft-jar` (`cli.rs`, `cli/settings_output.rs`,
-    `docs/launcher-commands.md`, which a test regenerates from the CLI). Accepts only the pinned 26.3 release jar
+    `docs/launcher-commands.md`, which a test regenerates from the CLI). Accepts only the pinned release jar
     (sha1 from `research-lock.json`); the jar needs the `libraries` and `assets` of a launcher install next to it
     or in another launcher.
   - `patch: own-releases`: Atlas's own release source, `launcher/src/atlas_release_source.rs` (since Atlas 0.4.0;
@@ -67,7 +68,8 @@ of upstream's main that no tag names, as Atlas 0.4.0 does) plus a linear stack o
     first line of `session_for_game`), `main.rs` (`Page::Profile`, `Page::ALL`, the `atlas` field),
     `launcher_setup.rs` (`AtlasUi::load`), `launcher_render.rs` (the Profile page, Escape, Atlas's dialog),
     `startup.rs` (`offline::cli::from_env` before `cli::run`), `atlas_owner()` in `blocks_play.rs`, `glass_home.rs`
-    and `glass_home_lists.rs` (Join), `switch_page.rs`, `frame.rs`, `owner_page.rs`, `servers_page.rs`
+    and `glass_home_lists.rs` (Join), `atlas_play_owner()` in `home.rs` and `glass_home.rs` (for an offline name the
+    big button says "Prepare & play", never "Sign in to play"), `switch_page.rs`, `frame.rs`, `owner_page.rs`, `servers_page.rs`
     (`Field::AtlasName`), `lib.rs`; Atlas's `launcher/tests/owner_gate.rs`; its keys in every lang file.
   - `patch: no-sign-in`: without a client ID the Microsoft sign-in opens Atlas's dialog (seam at the top of
     `begin_sign_in` in `launcher_play.rs`, the dialog in `atlas_ui.rs`), and the glass top bar leaves out its Sign
@@ -75,8 +77,9 @@ of upstream's main that no tag names, as Atlas 0.4.0 does) plus a linear stack o
   - `patch: own-install`: Windows installs as "Horizon Atlas Launcher" (`installer.rs` constants, keys
     `...\Uninstall\HorizonAtlas` and `Software\Horizon\Atlas`, folder `%LOCALAPPDATA%\Programs\Horizon Atlas Launcher`),
     the option to remove an old Atlas copy from the official launcher's folder (`installer_atlas.rs`,
-    `atlas_install.rs`, `setup_page.rs`), the one-time "Atlas now installs on its own" dialog, the uninstaller's
-    data switch limited to `atlas/`; Linux menu entry `horizon-atlas.desktop` ("Horizon Atlas", `desktop.rs`),
+    `atlas_install.rs`, `setup_page.rs`), the one-time "Atlas now installs on its own" dialog, a picked folder that
+    is the official launcher's gets Atlas's own inside it (`atlas_install::install_folder`), the uninstaller's data
+    switch limited to `atlas/` (upstream's moved Cargo home in local app data is shared too, and stays); Linux menu entry `horizon-atlas.desktop` ("Horizon Atlas", `desktop.rs`),
     moved from the old entry by itself; `packaging/linux/appimage.sh`; the setup window's heading
     (`setup_page.rs`); its keys in every lang file. Upstream's Polish test used to want every Polish key used, so
     the upstream installer texts Atlas replaced stay as literals in a `const _` in `atlas_install.rs` (`pl.json`

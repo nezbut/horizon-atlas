@@ -2,7 +2,7 @@
 
 <p align="center">
   <b>Play <a href="https://github.com/horizon-rust/horizon">Horizon</a> without a Microsoft account.</b><br>
-  A launcher for Horizon, Minecraft: Java Edition 26.3 rewritten in Rust: offline player names with your own skins
+  A launcher for Horizon, Minecraft: Java Edition 26.4.1 rewritten in Rust: offline player names with your own skins
   and capes, the game prepared from your own copy of Minecraft, and every Horizon launcher release within hours.
 </p>
 
@@ -25,7 +25,7 @@
 <p align="center">
   <a href="https://github.com/nezbut/horizon-atlas/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/nezbut/horizon-atlas?label=latest"></a>
   <a href="https://github.com/nezbut/horizon-atlas/releases"><img alt="Downloads" src="https://img.shields.io/github/downloads/nezbut/horizon-atlas/total"></a>
-  <img alt="Minecraft: Java Edition 26.3" src="https://img.shields.io/badge/Minecraft-Java%2026.3-3c8527">
+  <img alt="Minecraft: Java Edition 26.4.1" src="https://img.shields.io/badge/Minecraft-Java%2026.4.1-3c8527">
   <img alt="Windows, Linux, macOS" src="https://img.shields.io/badge/platform-Windows%20%7C%20Linux%20%7C%20macOS-555">
   <a href="#license"><img alt="Licence: LGPL-3.0-or-later" src="https://img.shields.io/badge/licence-LGPL--3.0--or--later-blue"></a>
 </p>
@@ -42,7 +42,7 @@
 
 - **Offline profiles, no Microsoft account.** In the **Profile** tab, add your player names, give each its own skin and cape, and pick who plays. From a terminal: `horizon-atlas offline list`, `add`, `select`, `rename`, `remove`, `skin`, `cape` if you installed with `install.sh` on Linux or macOS (it links `horizon-atlas` into `~/.local/bin`); otherwise run the launcher's own program with `offline …`.
 - **Beside the official launcher.** Atlas installs as its own program, so the official Horizon launcher can stay installed next to it.
-- **Your own Minecraft, found or chosen.** Atlas finds Minecraft 26.3 in the launchers on your computer, or you pick its `26.3.jar` with **Choose jar…**.
+- **Your own Minecraft, found or chosen.** Atlas finds Minecraft 26.4.1 in the launchers on your computer, or you pick its `26.4.1.jar` with **Choose jar…**.
 - **All of Horizon.** The game is Horizon's, unmodified: your worlds, mods, resource and shader packs, the fast native renderer ([Horizon's README below](#horizon)).
 - **Always current.** Each Horizon launcher release becomes an Atlas release, usually within hours. The launcher shows
   when a new version is out and updates when you press **Update**; turn on **Update the launcher automatically** in
@@ -85,9 +85,9 @@ it and choose **Open**, or run `xattr -dr com.apple.quarantine "<path to the app
 
 ## First run
 
-1. Have Minecraft: Java Edition 26.3 installed once, in any launcher (the official one, Prism, Modrinth App and others work).
-2. Open Atlas and press **Prepare**. It finds your copy of 26.3 and prepares the game from it. If it cannot, press **Choose jar…** and pick `versions/26.3/26.3.jar` in the folder of the launcher that downloaded 26.3, so that its `libraries` and `assets` are found too.
-3. In the **Profile** tab, add a player name (and a skin and a cape, if you like), then press **Play**.
+1. Have Minecraft: Java Edition 26.4.1 installed once, in any launcher (the official one, Prism, Modrinth App and others work).
+2. Open Atlas and, in the **Profile** tab, add a player name (and a skin and a cape, if you like).
+3. On **Home**, press **Prepare & play**. It finds your copy of 26.4.1, prepares the game from it and starts it. If it cannot, press **Choose jar…** (in the menu of the folder button) and pick `versions/26.4.1/26.4.1.jar` in the folder of the launcher that downloaded 26.4.1, so that its `libraries` and `assets` are found too.
 
 ## New in 0.2.0: Atlas's own offline play
 
@@ -120,9 +120,9 @@ Atlas 0.1.x also took the official launcher's place; to move it to its own:
 
 ## FAQ
 
-**Do I need to own Minecraft?** Yes. Atlas prepares the game from your own copy of Minecraft: Java Edition 26.3 and never downloads Minecraft for you. The jar must be the 26.3 release, with the `libraries` and `assets` its launcher downloaded next to it; a jar on its own fails with a "Missing …/libraries/…" error.
+**Do I need to own Minecraft?** Yes. Atlas prepares the game from your own copy of Minecraft: Java Edition 26.4.1 and does not download the game for you. Like Horizon, it only fetches from Mojang what preparing needs beside it: the server jar, and a library your launcher lacks. The jar must be the 26.4.1 release, with the `libraries` and `assets` its launcher downloaded next to it; a jar on its own fails with a "Missing …/libraries/…" error.
 
-**Can I play on servers?** In single player, in LAN worlds and on servers that run in offline mode, yes. Online-mode servers (most public ones) check a Microsoft account, and Atlas doesn't support Microsoft sign-in yet, so they turn you away. Horizon is Minecraft 26.3, so a server must let 26.3 players in (a 26.3 server, or an older one with an up-to-date ViaVersion). Other players there see your offline skin only if the server has a skin plugin.
+**Can I play on servers?** In single player, in LAN worlds and on servers that run in offline mode, yes. Online-mode servers (most public ones) check a Microsoft account, and Atlas doesn't support Microsoft sign-in yet, so they turn you away. Horizon is Minecraft 26.4.1, so a server must let 26.4.1 players in (a 26.4.1 server, or an older one with an up-to-date ViaVersion). Other players there see your offline skin only if the server has a skin plugin.
 
 **Can I sign in with Microsoft?** Not yet. Atlas keeps its own accounts, apart from the official launcher's, and shows a short note where a Microsoft sign-in would start.
 

@@ -73,4 +73,4 @@ case ":$PATH:" in
   *":$HOME/.local/bin:"*) ;;
   *) echo "  (~/.local/bin is not on your PATH: add it, or run $PROGRAM)" ;;
 esac
-echo "  Next: open the launcher, press Prepare (it uses your own Minecraft 26.3) or Choose jar..., then Play."
+echo "  Next: open the launcher, add a name in Profile, then press Prepare & play on Home (it uses your own Minecraft 26.4.1)."

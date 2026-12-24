@@ -32,22 +32,8 @@ Titles below are exactly what the workflows write (`.github/workflows/atlas-sync
   installs one of its own `launcher@` builds as an update, it must go through Atlas's source instead. A new upstream
   test can pin upstream's behaviour where Atlas changed it on purpose: give it Atlas's value in the patch that changed
   it.
-- **Known resolutions:** `launcher@0.2.54` conflicted in the old `offline-play` patch (gone since Atlas 0.2.0),
-  `branding` (lang files) and the notices file. `launcher@0.2.56` conflicted in `choose-jar` only in
-  `launcher/lang/cs.json`; that kind is now merged automatically. `launcher@0.2.59` (upstream removed its
-  offline names, commit `1e789800af`) was the reason for Atlas 0.2.0: `offline-play` was replaced by the
-  `offline`, `no-sign-in` and `own-install` patches, and `choose-jar` needed upstream's renamed
-  `horizon_prepare` -> `prepare` / `horizon_platform::prepare` path. `launcher@0.2.70` (upstream's mod API, PR
-  16941: `main.rs` lost ~5300 lines to `launcher_*.rs`, `blocks_*.rs`, `startup.rs` and others) conflicted in
-  every patch but `own-keys`; each seam moved to the file its code went to (the list in `project-map.md`), Atlas's
-  own files compiled unchanged, two new upstream tests in `backend/release_loading_tests.rs` got Atlas's launcher
-  repository, upstream's new owner gates on Home (Join, "Sign in to start") read `atlas_owner()`, and
-  `atlas-release.yml` took the tests' scratch home but not `verify --repository "$GITHUB_REPOSITORY"`. Atlas 0.4.0
-  (upstream's `main` at `9d34ec81cf`, signed lists; GitHub hid horizon-rust/horizon) replaced `own-releases` with
-  Atlas's own release source (upstream deleted `github.rs`, `signed.rs` and `LAUNCHER_REPO`) and `own-keys` with
-  `launcher/atlas-release-keys.txt`; `choose-jar` conflicted in `cli.rs` and `docs/launcher-commands.md`,
-  `own-install` in `lib.rs` (beside `atlas_release_source`) and its `releases_page` lost `LAUNCHER_REPO`, and the
-  Atlas section of `AGENTS.md` sits above upstream's new heading `# Horizon`.
+- **Earlier resolutions** are in git: `git log -- .claude/skills/atlas-issues` and the patch commits. The seams'
+  current places are in `project-map.md`.
 
 ### `Sync to launcher@X.Y.Z failed: the rebase did not start or finish`
 - **Cause:** the rebase failed without naming a conflicting patch (a missing ref, a dirty tree, a git error).

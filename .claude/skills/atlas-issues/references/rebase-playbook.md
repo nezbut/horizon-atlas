@@ -29,8 +29,15 @@ export UPSTREAM_GIT_URL=https://gitlab.com/horizon-rust/horizon.git             
 gh variable set UPSTREAM_GIT_URL --body https://gitlab.com/horizon-rust/horizon.git  # the repository's (owner only)
 ```
 To switch back to GitHub once it is visible again: `unset UPSTREAM_GIT_URL` here and `gh variable delete
-UPSTREAM_GIT_URL` on the repository (and likewise `UPSTREAM_RELEASES_URL`, where atlas-release reads Horizon's
-release notes). Both copies carry the same commits and tags, so nothing else changes. A clone whose `upstream`
+UPSTREAM_GIT_URL` on the repository. `UPSTREAM_RELEASES_URL` (where atlas-release reads Horizon's release notes) is
+separate: delete it only once GitHub's list of Horizon's releases is current again.
+
+If `gh` is missing or not logged in, don't stop there: tell the owner, and give the browser way instead (on
+GitHub, Settings -> Secrets and variables -> Actions -> Variables) with the exact name and value. The same goes for
+anything else here that needs a login; public data (issues, runs, releases) can be read from `api.github.com` with
+`curl`.
+
+Upstream's GitHub and GitLab copies carry the same commits and tags, so nothing else changes. A clone whose `upstream`
 remote names the other host is fine: the task fetches from the URL itself.
 
 `rehearse` starts from REPO's committed `main`. If REPO's `main` differs from GitHub's (step 2 of the workflow),
@@ -69,7 +76,9 @@ before the base), because rebasing onto it would move the stack backwards and re
   lines, new string = the resolution. If upstream renamed or restructured a function, adapt Atlas's seam to the
   new shape instead of restoring the old shape.
 - Resolve by editing the block, not by taking a whole side with `git checkout --ours/--theirs`: a whole side
-  loses either upstream's change or Atlas's seam. In `launcher/lang/*.json` conflicts upstream's side holds the
+  loses either upstream's change or Atlas's seam. One exception: when upstream moved the code out of the file, so
+  the conflict's upstream side is empty, take upstream's file with `git checkout --ours <file>` after checking that
+  only the conflict differs from `HEAD`, then re-apply each seam where the code lives now. In `launcher/lang/*.json` conflicts upstream's side holds the
   new translations and Atlas's side holds old English placeholders plus Atlas's keys: keep upstream's lines and
   add Atlas's key lines. Check each JSON file still parses (`uv run python -m json.tool <file> > /dev/null`).
 - Then: `git -C $C add <files>` and `GIT_EDITOR=true git -C $C rebase --continue`. It stops again at the next

@@ -15,7 +15,8 @@ tasks:
     desc: Run every check in order (fmt, clippy, launcher tests, sync tool tests, actionlint), stopping at the first failure
     cmds:
       - cargo fmt --manifest-path {{.MANIFEST}} --check
-      - cargo clippy --manifest-path {{.MANIFEST}} --release --all-targets -- -D warnings
+      # Not --release: some of upstream's tests exist only with debug assertions, and their helpers are dead without.
+      - cargo clippy --manifest-path {{.MANIFEST}} --all-targets -- -D warnings
       - task: test
       - task: test:sync
       - task: lint:workflows

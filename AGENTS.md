@@ -9,7 +9,7 @@ commits on top of an upstream `launcher@X.Y.Z` tag (or a commit of upstream's `m
 needs has no tag yet), which `tools/atlas_sync.py` and the `atlas-sync` workflow (four times a day) replay
 onto each newer upstream launcher tag.
 
-- The patch commits, by exact subject, in history order: `patch: choose-jar` (pick your own 26.3 client
+- The patch commits, by exact subject, in history order: `patch: choose-jar` (pick your own client
   jar), `patch: own-releases` (`launcher/src/atlas_release_source.rs`: the launcher updates itself from this
   repository's releases, found through `atlas-release.json` and proven by their `SHA256SUMS` signed with
   Atlas's key, never from Horizon's signed lists, which still give the game; a failed check is shown, never
@@ -35,14 +35,15 @@ onto each newer upstream launcher tag.
   are checked with `task check` (`Taskfile.yml`: fmt, clippy, the launcher's tests, the sync tool's
   tests, actionlint). Run the sync tool as `uv run tools/atlas_sync.py <command>`: its script metadata asks
   for Python 3.11+, which `python3 tools/atlas_sync.py` does not honour.
-- Never fetch Minecraft's client or server jar from Mojang for a player without an owner: downloading from
-  Mojang stays gated on an account that owns the game, exactly as upstream has it.
+- What the launcher downloads from Mojang, and for whom, is exactly what upstream's does: the game itself (the
+  client jar) only for an account that owns it, the server jar and a library the player's copy lacks for anyone
+  who prepares it. Atlas adds no download of its own and blocks none of upstream's.
 
-Upstream's process rules below are about upstream's repository, not this one: GitLab and `glab`, `🤖 Agent:`
-marks, claims, merge requests and their labels, CodeRabbit, `tools/pr_ready.py`, release batches and the
-parity harnesses. Atlas's issues and pushes are on GitHub, and its changes are checked with `task check`. The
-rules that protect people and files do apply here: never commit Mojang files, isolate every game and launcher
-run, don't take the person's screen. The rest of this page still describes the code accurately.
+Upstream's process rules below are about upstream's repository, not this one: `🤖 Agent:` marks, claims, pull
+requests and their labels, CodeRabbit, `tools/pr_ready.py`, release batches and the parity harnesses. Atlas's
+changes are checked with `task check`. The rules that protect people and files do apply here: never commit
+Mojang files, isolate every game and launcher run, don't take the person's screen. The rest of this page still
+describes the code accurately.
 
 # Horizon
 

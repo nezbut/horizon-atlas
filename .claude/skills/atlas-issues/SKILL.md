@@ -64,9 +64,10 @@ the result afterwards; commits inside your own scratch clone are your workspace 
 
 ## Hard limits (never trade these for a green run)
 
-- Atlas never downloads Minecraft's client or server jar, libraries or assets from Mojang for a player without an
-  account that owns the game, in the launcher or in a side tool. Downloading stays gated on an owner exactly as in
-  upstream. If a conflict resolution would drop that gate, stop and tell the owner.
+- Downloads from Mojang are exactly upstream's, under upstream's conditions, in the launcher and in side tools. What
+  upstream downloads for anyone (the server jar, a library the player's copy lacks) Atlas does too; what upstream
+  gives only an account that owns the game (the client jar, a whole version) stays behind that gate. If a conflict
+  resolution would drop one of upstream's gates, stop and tell the owner.
 - Signature checks stay on. `crates/horizon-release-sign/release-keys.txt` stays exactly upstream's: it (with
   upstream's signed lists) verifies the game's builds. Never add Atlas's key to it and never remove an upstream key.
   Atlas's key lives only in `launcher/atlas-release-keys.txt` and verifies only Atlas's launcher updates
@@ -85,7 +86,7 @@ the result afterwards; commits inside your own scratch clone are your workspace 
 - The installer touches only Atlas's own install. An old install in the official launcher's folder counts as
   Atlas only when its exe contains `nezbut/horizon-atlas`; the official launcher's exe, shortcuts, registry keys
   and running processes are never removed or closed.
-- No new code path that talks to Mojang for non-owners, and no telemetry.
+- No code path of Atlas's own that talks to Mojang for non-owners, and no telemetry.
 
 ## Reference files
 

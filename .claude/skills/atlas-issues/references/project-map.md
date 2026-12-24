@@ -81,10 +81,10 @@ of upstream's main that no tag names, as Atlas 0.4.0 does) plus a linear stack o
     is the official launcher's gets Atlas's own inside it (`atlas_install::install_folder`), the uninstaller's data
     switch limited to `atlas/` (upstream's moved Cargo home in local app data is shared too, and stays); Linux menu entry `horizon-atlas.desktop` ("Horizon Atlas", `desktop.rs`),
     moved from the old entry by itself; `packaging/linux/appimage.sh`; the setup window's heading
-    (`setup_page.rs`); its keys in every lang file. Upstream's Polish test used to want every Polish key used, so
-    the upstream installer texts Atlas replaced stay as literals in a `const _` in `atlas_install.rs` (`pl.json`
-    keeps them; the patch only adds lang keys). Since 0.2.70 upstream's language tests are sparse (missing and
-    stale keys are only counted), so that `const _` is no longer required.
+    (`setup_page.rs`); its keys in every lang file. Upstream texts Atlas replaced stay as literals
+    in a `const _` in `atlas_install.rs`: since 0.2.125 upstream's tests want `lang/en.json` to hold exactly the
+    strings the code names (each patch adds its own there too, and only adds), and every one of them translated in
+    `zh.json`.
 - `atlas:` commits: `tools/atlas_sync.py` and its tests, `Taskfile.yml`, the three workflows,
   `tools/atlas_installer_e2e.ps1`, `install.sh`, README, AGENTS.md, CODEOWNERS, THIRD_PARTY_NOTICES,
   `docs/superpowers/` (specs, plans, roadmap, owner checklist), this skill.

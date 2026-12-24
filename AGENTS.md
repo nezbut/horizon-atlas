@@ -5,8 +5,9 @@
 This is **Horizon Atlas** (`nezbut/horizon-atlas`), an unofficial fork of
 [Horizon](https://github.com/horizon-rust/horizon). It changes the launcher (`launcher/`) only; the
 game, its crates and its harnesses are upstream's, unmodified. Atlas is a patch queue: small named
-commits on top of an upstream `launcher@X.Y.Z` tag, which `tools/atlas_sync.py` and the
-`atlas-sync` workflow (four times a day) replay onto each newer upstream launcher tag.
+commits on top of an upstream `launcher@X.Y.Z` tag (or a commit of upstream's `main` when a change Atlas
+needs has no tag yet), which `tools/atlas_sync.py` and the `atlas-sync` workflow (four times a day) replay
+onto each newer upstream launcher tag.
 
 - The patch commits, by exact subject, in history order: `patch: choose-jar` (pick your own 26.3 client
   jar), `patch: own-releases` (`launcher/src/atlas_release_source.rs`: the launcher updates itself from this
@@ -37,9 +38,11 @@ commits on top of an upstream `launcher@X.Y.Z` tag, which `tools/atlas_sync.py` 
 - Never fetch Minecraft's client or server jar from Mojang for a player without an owner: downloading from
   Mojang stays gated on an account that owns the game, exactly as upstream has it.
 
-Upstream's process rules below (Ludovic's attribution lines, claims, PR labels, release batches, the
-parity harnesses) are about upstream's repository, not this one. The rest of this page still describes
-the code accurately.
+Upstream's process rules below are about upstream's repository, not this one: GitLab and `glab`, `🤖 Agent:`
+marks, claims, merge requests and their labels, CodeRabbit, `tools/pr_ready.py`, release batches and the
+parity harnesses. Atlas's issues and pushes are on GitHub, and its changes are checked with `task check`. The
+rules that protect people and files do apply here: never commit Mojang files, isolate every game and launcher
+run, don't take the person's screen. The rest of this page still describes the code accurately.
 
 # Horizon
 

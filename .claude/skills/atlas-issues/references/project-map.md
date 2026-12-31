@@ -24,7 +24,7 @@ of upstream's main that no tag names, as Atlas 0.4.0 does) plus a linear stack o
     `from_jar`, anything else to upstream's `prepare_store::prepare_minecraft_dir`) and
     `backend::minecraft_dir`, `launcher_play.rs` (`prepare_version` takes the jar first; `choose_jar`, `clear_jar`), the
     "Minecraft jar" row of the blocky Settings (`blocks_play.rs`), the glass folder menu's "Choose jar..."
-    (`glass_home.rs`), CLI `settings minecraft-jar` (`cli.rs`, `cli/settings_output.rs`,
+    (`glass_home.rs`), CLI `settings minecraft-jar` (`cli.rs`, its help in `cli/args.rs`, `cli/settings_output.rs`,
     `docs/launcher-commands.md`, which a test regenerates from the CLI). Accepts only the pinned release jar
     (sha1 from `research-lock.json`); the jar needs the `libraries` and `assets` of a launcher install next to it
     or in another launcher.
@@ -46,7 +46,7 @@ of upstream's main that no tag names, as Atlas 0.4.0 does) plus a linear stack o
     `Updates { .., ..Updates::default() }` in `releases_and_updates_with`; `update_handoff.rs` `install`
     (`atlas_release_source::offered_stage`: the stage's sums and signature checked again with Atlas's keys, the
     SHA-256 from them, no Horizon list needed); `launcher_messages.rs` (`update_error` from `horizon_error`),
-    `blocks_settings.rs` and `cli.rs` (`launcher_error`, `horizon_error` shown, never "up to date"); `lib.rs` (`pub
+    `blocks_settings.rs` and `cli/system.rs` (`launcher_error`, `horizon_error` shown, never "up to date"); `lib.rs` (`pub
     mod atlas_release_source`); the `platform_assets_are_published` test in `backend.rs` reads `atlas-release.yml`
     (Atlas drops upstream's game workflows). "Update the launcher automatically" (off by default):
     `atlas_updates.rs` (Atlas's own `<data_dir>/atlas/settings.json`, the decision, the offer and the switch's row),
@@ -70,7 +70,8 @@ of upstream's main that no tag names, as Atlas 0.4.0 does) plus a linear stack o
     `startup.rs` (`offline::cli::from_env` before `cli::run`), `atlas_owner()` in `blocks_play.rs`, `glass_home.rs`
     and `glass_home_lists.rs` (Join), `atlas_play_owner()` in `home.rs` and `glass_home.rs` (for an offline name the
     big button says "Prepare & play", never "Sign in to play"), `switch_page.rs`, `frame.rs`, `owner_page.rs`, `servers_page.rs`
-    (`Field::AtlasName`), `lib.rs`; Atlas's `launcher/tests/owner_gate.rs`; its keys in every lang file.
+    and `servers_page/actions.rs` (`Field::AtlasName`), the test fixtures in `launcher_messages.rs` and
+    `wardrobe_page.rs` that write an `accounts.json` (into `atlas/`), `lib.rs`; Atlas's `launcher/tests/owner_gate.rs`; its keys in every lang file.
   - `patch: no-sign-in`: without a client ID the Microsoft sign-in opens Atlas's dialog (seam at the top of
     `begin_sign_in` in `launcher_play.rs`, the dialog in `atlas_ui.rs`), and the glass top bar leaves out its Sign
     in with Microsoft button (one line in `frame.rs`), so the eight tabs fit at the default window width.

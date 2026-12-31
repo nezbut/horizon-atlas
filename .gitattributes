@@ -1,3 +1,6 @@
+# LF in every checkout on every OS, whatever core.autocrlf says; the rules below win over this one.
+* text=auto eol=lf
+
 # Generated files that tests compare byte for byte with what they generate: LF on every OS, also
 # where Git for Windows' core.autocrlf would check them out with CRLF.
 docs/launcher-commands.md text eol=lf

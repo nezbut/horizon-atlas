@@ -139,9 +139,6 @@ jobs:
       # Horizon's Azure app for Microsoft sign-in (docs/microsoft-account.md): a repository
       # variable, not a secret. Atlas has none: the launcher says sign-in is not configured.
       HORIZON_MSA_CLIENT_ID: ${{ vars.HORIZON_MSA_CLIENT_ID }}
-      # The mod browser's CurseForge source (docs/mod-browser.md#curseforge): a repository secret. Unset, the
-      # launcher searches Modrinth only.
-      HORIZON_CURSEFORGE_API_KEY: ${{ secrets.HORIZON_CURSEFORGE_API_KEY }}
       # The release's version and tag, built in (launcher/src/backend.rs VERSION and own_tag).
       HORIZON_LAUNCHER_VERSION: ${{ needs.meta.outputs.version }}
       HORIZON_LAUNCHER_TAG: ${{ needs.meta.outputs.tag }}
@@ -211,7 +208,9 @@ jobs:
           export HORIZON_LAUNCHER_CLIPBOARD="$scratch/clipboard"
           export HORIZON_LAUNCHER_DESKTOP="$scratch/desktop"
           export HORIZON_LAUNCHER_NO_SELF_UPDATE=1 HORIZON_NO_AUDIO=1
-          cargo test --release --locked ${{ matrix.target && format('--target {0}', matrix.target) || '' }} ${LAUNCHER_FEATURES:+--features "$LAUNCHER_FEATURES"} ${{ matrix.name == 'macos' && '-- --skip an_app_bundle_updates_in_place' || '' }}
+          # Four at a time, as upstream's launcher.yml: the download tests time their retries, and a dozen at once made them late.
+          cargo test --release --locked ${{ matrix.target && format('--target {0}', matrix.target) || '' }} ${LAUNCHER_FEATURES:+--features "$LAUNCHER_FEATURES"} \
+            -- --test-threads=4 ${{ matrix.name == 'macos' && '--skip an_app_bundle_updates_in_place' || '' }}
       - run: cargo build --release --locked ${{ matrix.target && format('--target {0}', matrix.target) || '' }} ${LAUNCHER_FEATURES:+--features "$LAUNCHER_FEATURES"}
       - name: Verify Windows executable architecture
         if: runner.os == 'Windows'

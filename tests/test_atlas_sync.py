@@ -39,6 +39,8 @@ def init_repo(path):
     git(path, "config", "user.name", "Test")
     git(path, "config", "user.email", "test@example.com")
     git(path, "config", "commit.gpgsign", "false")
+    # Git for Windows turns it on for the whole system: files then look changed by their line endings alone.
+    git(path, "config", "core.autocrlf", "false")
 
 
 def commit_file(repo, name, text, subject):

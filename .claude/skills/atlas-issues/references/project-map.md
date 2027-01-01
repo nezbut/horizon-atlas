@@ -19,12 +19,15 @@ of upstream's main that no tag names, as Atlas 0.4.0 does) plus a linear stack o
   Since upstream's `launcher@0.2.70` the window's `impl Launcher` is split over many files (`launcher_*.rs`,
   `blocks_*.rs`, `glass_*.rs`, `frame.rs`, `startup.rs`); `main.rs` keeps the `Page` enum, the `Launcher` struct
   and the macOS menus. The seams below name the file each now lives in.
-  - `patch: choose-jar`: `sources::from_jar`, `Settings::minecraft_jar` (in `backend/settings.rs` since
-    upstream's 0.2.105; its test stays in `backend.rs`'s tests), `backend::preparer` (a picked jar goes to
-    `from_jar`, anything else to upstream's `prepare_store::prepare_minecraft_dir`) and
-    `backend::minecraft_dir`, `launcher_play.rs` (`prepare_version` takes the jar first; `choose_jar`, `clear_jar`), the
-    "Minecraft jar" row of the blocky Settings (`blocks_play.rs`), the glass folder menu's "Choose jar..."
-    (`glass_home.rs`), CLI `settings minecraft-jar` (`cli.rs`, its help in `cli/args.rs`, `cli/settings_output.rs`,
+  - `patch: choose-jar`: its code is in files of its own since the sync to `launcher@0.2.181`, which upstream never
+    touches: `sources/atlas_jar.rs` (`from_jar`; tests in `sources/atlas_jar_tests.rs`), `backend/atlas_jar.rs`
+    (`prepare_minecraft_dir`: a picked jar goes to `from_jar`, anything else to upstream's function of that name in
+    `prepare_store`; `folder_of`) and `atlas_jar.rs` (the window: picking, the blocky row, the glass folder menu's
+    items). Seams: `backend::preparer` (calls `atlas_jar::folder_of` and `atlas_jar::prepare_minecraft_dir`),
+    `backend::minecraft_dir`, `Settings::minecraft_jar` (`backend/settings.rs`), `launcher_play.rs`
+    (`prepare_version` takes the jar first), `blocks_play.rs` (`atlas_jar_row`), `glass_home.rs`
+    (`atlas_jar_items`, `atlas_jar_pick`), the `mod` lines in `sources.rs`, `sources_tests.rs`, `backend.rs` and
+    `main.rs`, CLI `settings minecraft-jar` (`cli.rs`, its help in `cli/args.rs`, `cli/settings_output.rs`,
     `docs/launcher-commands.md`, which a test regenerates from the CLI). Accepts only the pinned release jar
     (sha1 from `research-lock.json`); the jar needs the `libraries` and `assets` of a launcher install next to it
     or in another launcher.
@@ -54,7 +57,8 @@ of upstream's main that no tag names, as Atlas 0.4.0 does) plus a linear stack o
     its dot), `blocks_chrome.rs` (the blocky sidebar), `glass_settings.rs` and `blocks_settings.rs` (the row under
     "Install new versions automatically"), `main.rs` (`mod atlas_updates`); its keys in every lang file.
   - `patch: branding`: a link to this repository, the first of the glass rail's links (`frame.rs`, one lang key in
-    every `launcher/lang/*.json`), the window title and title-bar name "Horizon Atlas" (`titlebar.rs`) and the
+    every `launcher/lang/*.json`), the window title and title-bar name "Horizon Atlas" (`titlebar.rs`; a second
+    launch finds the open window by it, `startup.rs` `focus_open_window`) and the
     macOS app menu "Horizon Atlas Launcher" (`main.rs`).
   - `patch: own-keys`: Atlas's public key in `launcher/atlas-release-keys.txt` (its only key), and the test
     `atlas_key_is_atlas_own_and_not_upstream` in `atlas_release_source.rs` (Atlas's file holds exactly that key, and
@@ -67,7 +71,9 @@ of upstream's main that no tag names, as Atlas 0.4.0 does) plus a linear stack o
     `atlas_profile.rs` (the Profile tab); seams in `account.rs` (Atlas's own accounts file and keychain service;
     first line of `session_for_game`), `main.rs` (`Page::Profile`, `Page::ALL`, the `atlas` field),
     `launcher_setup.rs` (`AtlasUi::load`), `launcher_render.rs` (the Profile page, Escape, Atlas's dialog),
-    `startup.rs` (`offline::cli::from_env` before `cli::run`), `atlas_owner()` in `blocks_play.rs`, `glass_home.rs`
+    `startup.rs` (`offline::cli::from_env` before `cli::run`; since 0.2.181 the one-window lock `launcher.lock` and
+    its focus files sit in `atlas/`: in the shared data folder Atlas would raise the official launcher's window and
+    close), `atlas_owner()` in `blocks_play.rs`, `glass_home.rs`
     and `glass_home_lists.rs` (Join), `atlas_play_owner()` in `home.rs` and `glass_home.rs` (for an offline name the
     big button says "Prepare & play", never "Sign in to play"), `switch_page.rs`, `frame.rs`, `owner_page.rs`, `servers_page.rs`
     and `servers_page/actions.rs` (`Field::AtlasName`), the test fixtures in `launcher_messages.rs` and
